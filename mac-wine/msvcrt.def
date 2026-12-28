@@ -1,0 +1,9 @@
+LIBRARY msvcrt.dll
+EXPORTS
+printf
+exit
+fopen
+fprintf
+fclose
+malloc
+free

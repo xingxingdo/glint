@@ -1,0 +1,12 @@
+{
+  "cmd+m": "move-other",
+  "ctrl+m": "move-other",
+  "ctrl+shift+m": "ctrl+m",
+  "cmd+shift+d": "ctrl+shift+d",
+  "cmd+a": "ctrl+a",
+  "cmd+f": "ctrl+f",
+  "cmd+t": "ctrl+t",
+  "cmd+w": "ctrl+w",
+  "cmd+l": "ctrl+l",
+  "cmd+r": "f5"
+}

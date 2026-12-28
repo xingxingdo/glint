@@ -1,0 +1,3 @@
+LIBRARY DWriteCore.dll
+EXPORTS
+DWriteCoreCreateFactory
