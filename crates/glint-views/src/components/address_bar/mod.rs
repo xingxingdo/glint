@@ -154,7 +154,7 @@ fn path_views(explorer: &Explorer, location: &Location, is_archive: impl Fn(&Loc
                 explorer::drive_name(drive)
             } else {
                 // A root that is no drive is shown by its path.
-                crumb.location.text().into_owned()
+                glint_core::mac_media::display_path(&crumb.location.text())
             };
             CrumbView {
                 name,
@@ -616,7 +616,7 @@ impl AddressBar {
     /// `window` that it wasn't copied.
     fn copy_path(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The clipboard takes the path as text.
-        self.copied = clipboard::copy_text(cx, self.seen.location.text().into_owned()).is_ok();
+        self.copied = clipboard::copy_text(cx, glint_core::mac_media::display_path(&self.seen.location.text())).is_ok();
         if !self.copied {
             // No mark from an earlier copy stays to say otherwise.
             cx.notify();

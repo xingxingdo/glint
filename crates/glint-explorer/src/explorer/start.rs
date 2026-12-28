@@ -49,6 +49,23 @@ impl Explorer {
         }
         // Drives fill in when they answer; a sleeping network drive mustn't hold up the first folder.
         self.refresh_drives(cx).detach();
+        if let Some(root) = std::env::var_os("GLINT_MAC_MEDIA") {
+            // Wine does not send WM_DEVICECHANGE for every macOS mount.
+            let manifest = std::path::PathBuf::from(root).join("volumes.json");
+            cx.spawn(async move |this, cx| {
+                let mut previous = None;
+                loop {
+                    cx.background_executor().timer(std::time::Duration::from_secs(2)).await;
+                    let modified = std::fs::metadata(&manifest).and_then(|m| m.modified()).ok();
+                    if this.upgrade().is_none() || modified.is_none() { break; }
+                    if previous != modified {
+                        previous = modified;
+                        let Ok(reading) = this.update(cx, Explorer::refresh_drives) else { break };
+                        reading.await;
+                    }
+                }
+            }).detach();
+        }
         let known = self.known_reading.take().unwrap_or_else(|| self.source.known_folders());
         cx.spawn(async move |this, cx| {
             let known = known.await;
@@ -192,6 +209,23 @@ impl Explorer {
             closed: self.closed_kept(),
             ..self.session_now()
         };
+        // Publish the two current folders before persistence's debounce, so
+        // the Mac shortcut cannot move files to a previously active tab.
+        if let Some(dir) = std::env::var_os("GLINT_MAC_MEDIA") {
+            let dir = std::path::Path::new(&dir);
+            let next = dir.join("panes.pending");
+            let current = dir.join("panes.json");
+            let snapshot = serde_json::json!({
+                "dual": now.dual, "activePane": now.active_pane,
+                "panes": now.panes.iter().map(|pane| serde_json::json!({
+                    "active": 0,
+                    "paths": pane.paths.get(pane.active).map(|p| vec![p.text().into_owned()]).unwrap_or_default()
+                })).collect::<Vec<_>>()
+            });
+            if std::fs::write(&next, snapshot.to_string()).and_then(|()| std::fs::rename(&next, &current)).is_err() {
+                let _ = std::fs::remove_file(current);
+            }
+        }
         if self.memory.set_session(now) {
             cx.emit(ExplorerEvent::MemoryChanged);
         }

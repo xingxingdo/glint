@@ -353,7 +353,7 @@ impl PeekHost {
     /// The card's words for a screen reader: name, path, what it holds.
     fn describe(shown: &Shown) -> String {
         // The path is said as text.
-        let mut parts = vec![shown.target.name.to_string(), shown.target.location.text().into_owned()];
+        let mut parts = vec![shown.target.name.to_string(), glint_core::mac_media::display_path(&shown.target.location.text())];
         parts.extend(shown.facts.iter().map(|facts| facts.words.to_string()));
         parts.extend(shown.target.hint.iter().map(ToString::to_string));
         i18n::join(&parts, i18n::Separator::Comma)
@@ -502,7 +502,7 @@ fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> 
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
                 // The path is shown as text.
-                .child(isolate(elide_middle(&shown.target.location.text(), 48))),
+                .child(isolate(elide_middle(&glint_core::mac_media::display_path(&shown.target.location.text()), 48))),
         )
         .children(facts_block)
         .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, t)))

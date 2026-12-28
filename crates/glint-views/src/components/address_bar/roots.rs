@@ -77,6 +77,11 @@ pub(crate) fn roots(explorer: &Explorer, cx: &App) -> Vec<Root> {
     let shares = remotes
         .iter()
         .map(|remote| Root::new(remote.name.clone(), Location::parse(&remote.endpoint), RootKind::Share));
+    if glint_core::mac_media::enabled() {
+        let extra = glint_core::mac_media::places().iter().map(|(name, path)|
+            Root::new(name.clone(), Location::parse(path), RootKind::Known(KnownId::Home)));
+        return drives.chain(known).chain(extra).chain(places.into_iter().take(2)).chain(pages).collect();
+    }
     let places = places.into_iter().chain(pages).chain(shares);
     drives.chain(known).chain(places).collect()
 }

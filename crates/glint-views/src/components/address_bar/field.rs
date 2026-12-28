@@ -822,7 +822,7 @@ impl AddressBar {
             about(self.explorer.read(cx), place).unwrap_or_default()
         } else {
             // The tooltip shows the path as text.
-            crumb.location.text().into_owned().into()
+            glint_core::mac_media::display_path(&crumb.location.text()).into()
         };
         let (target, middle) = (crumb.location.clone(), crumb.location.clone());
         let name = crumb.name.clone();

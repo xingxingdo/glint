@@ -33,7 +33,7 @@ pub(super) struct Typed {
 /// Splits typed text into the folder to list and the name being typed. A start of `~` (the profile folder) or `%NAME%`
 /// (an environment variable) is read as the folder it stands for.
 pub(super) fn split_typed(text: &str) -> Typed {
-    split_expanded(text, &|name| std::env::var(name).ok())
+    split_expanded(&glint_core::mac_media::input_path(text), &|name| std::env::var(name).ok())
 }
 
 /// [`split_typed`], with the environment (and so the profile folder, `USERPROFILE`) given.
@@ -209,7 +209,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
                 // glint-core names a drive's root as text.
                 let location = Location::parse(&drive.path);
                 items.push(Suggestion {
-                    detail: Some(drive.path.clone()),
+                    detail: Some(glint_core::mac_media::display_path(&drive.path)),
                     ..Suggestion::opening(label, location, Look::Drive(drive.kind))
                 });
             }
@@ -222,7 +222,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             if names.iter().any(|name| fold(name).contains(prefix.as_str())) {
                 let location = Location::from_path(&folder.path);
                 items.push(Suggestion {
-                    detail: Some(path),
+                    detail: Some(glint_core::mac_media::display_path(&path)),
                     ..Suggestion::opening(folder.name.to_string(), location, Look::Known(folder.id))
                 });
             }
@@ -287,6 +287,11 @@ pub(super) fn complete_with(text: &str, item: &Suggestion) -> String {
         '\\'
     };
     let path = item.text();
+    if glint_core::mac_media::enabled() {
+        let mut path = glint_core::mac_media::display_path(&path);
+        if item.dir() && !item.archive && item.look != Look::Copied && !path.ends_with('/') { path.push('/'); }
+        return path;
+    }
     if item.dir() && !item.archive && item.look != Look::Copied && !path.ends_with(sep) {
         format!("{path}{sep}")
     } else {

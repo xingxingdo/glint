@@ -89,6 +89,7 @@ impl PlayerSources {
             }),
             extract,
             frames: Rc::new(|path, width| {
+                if glint_core::mac_media::enabled() { return Box::pin(async { None }); }
                 let running = on_core::run(glint_core::scrub::video_frames(
                     path.to_path_buf(),
                     u32::try_from(super::scrub::COUNT).unwrap_or(u32::MAX),

@@ -270,7 +270,7 @@ impl Explorer {
             return Task::ready(true);
         }
         let not_found = fsx::Error::NotFound(value.to_owned()).to_string();
-        let Some(whole) = self.read_from_shown(text) else {
+        let Some(whole) = self.read_from_shown(value) else {
             cx.emit(ExplorerEvent::Notice(Notice::Message(not_found)));
             return Task::ready(false);
         };

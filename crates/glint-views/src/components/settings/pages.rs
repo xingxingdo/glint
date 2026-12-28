@@ -1195,6 +1195,7 @@ pub const SEARCH: &[Entry] = &[
 pub fn searched() -> impl Iterator<Item = &'static Entry> {
     SEARCH.iter().filter(|entry| match entry.label {
         // The Microsoft Store's copy can't show its folder, so it has no such row.
+        "Use Windows' previewers" => !glint_core::mac_media::enabled(),
         DATA_FOLDER => !glint_core::packaged(),
         KEEP_PASSWORDS => glint_core::portable::is_portable(),
         _ => true,

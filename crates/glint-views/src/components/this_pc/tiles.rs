@@ -20,7 +20,7 @@ impl ThisPc {
         let middle_path = tile.path.clone();
         let menu_path = tile.path.clone();
         // The tooltip shows the folder's text.
-        let tip = SharedString::from(tile.path.text().into_owned());
+        let tip = SharedString::from(glint_core::mac_media::display_path(&tile.path.text()));
         let drag_path = tile.path.clone();
         let drop_path = tile.path.clone();
         let drag_name = tile.name.clone();

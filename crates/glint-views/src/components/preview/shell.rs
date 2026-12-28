@@ -277,7 +277,7 @@ impl ShellHost {
         self.bounds.set(Some(bounds));
         let options = Options {
             dark: theme::tokens(cx).dark,
-            allowed: state::settings(cx).preview.windows_previewers,
+            allowed: !glint_core::mac_media::enabled() && state::settings(cx).preview.windows_previewers,
         };
         let current = self.options == Some(options);
         match self.state {
