@@ -379,6 +379,11 @@ class Controller:NSObject, NSApplicationDelegate {
    media = service
    livePanes = service.root.appendingPathComponent("panes.json")
    service.attach(p)
+   let close=map.keys.sorted().first {map[$0]=="ctrl+w"}
+   let symbols=["cmd":"⌘","ctrl":"⌃","shift":"⇧","alt":"⌥"]
+   p.environment?["GLINT_MAC_CLOSE_TAB"]=close?.lowercased().split(separator:"+").map {
+    symbols[String($0)] ?? String($0).uppercased()
+   }.joined()
    try p.run()
    service.preview.returnPID = p.processIdentifier
   } catch {media?.stop();alert(error);quit()}
