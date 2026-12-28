@@ -1,16 +1,22 @@
 # Glint Mac 1.0.4 on Apple Silicon via Wine
 
+[Download the Mac components](https://github.com/xingxingdo/glint/releases/tag/mac-v1.0.4) · [First setup](SETUP.md) · [Tiếng Việt](HUONG-DAN.md) · [Validation](TESTING.md)
+
 Local development setup for a modified Glint 1.0.0. The upstream GPUI window runs under Wine. The arm64 launcher handles Mac shortcuts, thumbnail generation and local movie playback. Binaries and user settings are excluded.
 
 ## Local layout
 
-Use sibling work/ and outputs/ directories. Copy the files here into work/. Check out the upstream source as work/glint/. Use Apple command line tools, Homebrew llvm and lld, Python 3 and Rosetta. The runtime is local to the current Mac account. The app can be copied to Applications on that same machine.
+Use sibling work/ and outputs/ directories. Copy the files here into work/. Check out this fork at tag mac-v1.0.4 as work/glint/. Use Apple command line tools, Homebrew llvm and lld, Python 3 and Rosetta. The runtime is local to the current Mac account. The app can be copied to Applications on that same machine.
 
 - Extract the [upstream portable ZIP](https://github.com/shadijhade/glint/releases/tag/v1.0.0) into work/original/ including .portable. Keep Glint.exe for rollback. Compile this branch with `cargo build --release --locked -p glint` on Windows x64 MSVC and install target/ui/release/Glint.exe beside it as original/Glint-media.exe. The mac-media workflow builds the test executable without publishing a release.
 - Extract [Wine Stable 11.0_1](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1) into work/. Initialize an isolated prefix from work/ with `source env.sh && wineboot -u`. Use only the dedicated Wine copy and prefix for this experiment.
 - Use the x86_64-windows/d3d11.dll from [DXVK macOS 1.10.3 builtin](https://github.com/Gcenx/DXVK-macOS/releases/tag/v1.10.3-20230507-repack) in the dedicated Wine Stable.app/Contents/Resources/wine/lib/wine/x86_64-windows directory. Keep a backup of the original. Leave Wine's dxgi.dll in place.
-- Use the win-x64 DWriteCore.dll from [Microsoft.WindowsAppSDK.DWrite 1.8.25122902](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/1.8.25122902) in original/ under its own license. The tested prefix also links the Mac's local Arial, Tahoma and Courier New TTF files into drive_c/windows/Fonts. Use an AppIcon.icns made from glint/crates/glint/msix/icon.png.
+- Use the win-x64 DWriteCore.dll from [Microsoft.WindowsAppSDK.DWrite 1.8.25122902](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/1.8.25122902) in original/ under its own license. The tested prefix also links the Mac's local Arial, Tahoma and Courier New TTF files into drive_c/windows/Fonts. The build generates AppIcon.icns from glint/crates/glint/msix/icon.png if missing.
 - With the test session closed run `bash rebuild.sh` from work/. The launcher reads its runtime from `~/Library/Application Support/Glint Mac`. In that new directory, install the dedicated Wine Stable.app, glint-prefix, original/ (including the generated DLLs), env.sh, start-original.sh, start-media.sh, selection.exe, window-state.exe and Glint-Keys.json. Create original/data/ and run mac-profile.py from work/ for a fresh account. Do not copy an existing state or user profile into a public build. On launch the Mac home directory is under Z:/Users. The two executables share the portable profile. Exit one before starting the other.
+
+## Packaging an existing build
+
+Run `python3 mac-wine/package-release.py "/path/to/Glint Mac.app" "/path/to/runtime" "/path/to/empty-output"` from the checkout. The destination directory must exist. The script verifies the signature and packages only explicitly listed files, using the repository shortcut defaults. Inspect the ZIP contents before publishing. Keep Wine prefixes, personal settings, logs and caches out of releases.
 
 ## Shortcuts and limitations
 

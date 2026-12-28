@@ -2,6 +2,18 @@
 set -eu
 app="../outputs/Glint Mac.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+if [ ! -f AppIcon.icns ]; then
+  mkdir -p AppIcon.iconset
+  for size in 16 32 128 256 512; do
+    for scale in 1 2; do
+      suffix=""
+      if [ "$scale" = 2 ]; then suffix="@2x"; fi
+      px=$((size * scale))
+      sips -z "$px" "$px" glint/crates/glint/msix/icon.png --out "AppIcon.iconset/icon_${size}x${size}${suffix}.png" >/dev/null
+    done
+  done
+  iconutil -c icns AppIcon.iconset
+fi
 cp AppIcon.icns glint/LICENSE "$app/Contents/Resources"
 cp Info.plist "$app/Contents"
 plist="$app/Contents/Info.plist"

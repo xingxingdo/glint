@@ -1,3 +1,7 @@
+> **Glint Mac 1.0.4 for Apple Silicon** · [Download components](https://github.com/xingxingdo/glint/releases/tag/mac-v1.0.4) · [Setup](mac-wine/SETUP.md) · [Hướng dẫn tiếng Việt](mac-wine/HUONG-DAN.md) · [Tests](mac-wine/TESTING.md)
+>
+> This fork runs the original Glint GPUI interface through Wine and Rosetta with an ARM64 Mac launcher. The experimental download requires separate runtime dependencies. The Windows project documentation follows.
+
 <div align="center">
 
 <img src="crates/glint/installer/logo.svg" width="112" alt="Glint logo">
