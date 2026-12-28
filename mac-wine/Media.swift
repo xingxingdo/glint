@@ -392,12 +392,23 @@ final class MediaService {
             let file = inbox.appendingPathComponent(id)
             guard !consumed.contains(id) else {continue}
             if id.hasPrefix("op-") {
-                let claimed = root.appendingPathComponent(id+".job")
-                guard rename(file.path,claimed.path)==0 else {continue}
+                // Do not move or unlink this directory entry while Wine completes MoveFileEx.
+                // Win32 can report ERROR_NOT_ENOUGH_MEMORY after a successful rename if
+                // the receiver has already moved the request, losing the undo receipt.
+                consumed.insert(id)
                 let reply = root.appendingPathComponent(id)
-                operations.process(claimed) { data in
-                    Self.publish(data,reply)
-                    try? fm.removeItem(at:claimed)
+                reader.asyncAfter(deadline:.now()+0.04) { [weak self] in
+                    guard let self else {return}
+                    self.operations.process(file) { data in Self.publish(data,reply) }
+                }
+                reader.asyncAfter(deadline:.now()+1) { [weak self] in
+                    do {
+                        try fm.removeItem(at:file)
+                        self?.consumed.remove(id)
+                    } catch {
+                        // Never run a completed request a second time.
+                        if !fm.fileExists(atPath:file.path) {self?.consumed.remove(id)}
+                    }
                 }
                 continue
             }
