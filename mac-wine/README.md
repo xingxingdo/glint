@@ -35,3 +35,7 @@ The launcher passes GLINT_MAC_MEDIA to its child. Requests are atomically rename
 Space on a local video opens a separate preview. AVKit handles compatible MP4 and MOV files. Space or Escape closes that window. For other formats ffplay uses Space to pause and Escape or Q to close. Online-only items, video inside archives and every possible codec are outside the test coverage.
 
 Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwebp and FFmpeg with libx264, libx265 and ffplay. Set GLINT_REPEATS=10 for 600 thumbnail requests. The tests exercise the Swift service with synthetic files in a temporary folder. They check response dimensions and repeatability, ZIP covers and badges, AVKit playback time and ffplay window appearance. Verify the complete app separately in an isolated Wine prefix using its Grid and Space action.
+
+## Window resizing
+
+The compatibility DLL handles WM_NCHITTEST for normal resizable windows. Wine puts part of the original frame outside the visible Mac content. The expanded edge includes a narrower right strip for scrollbar access and leaves the title buttons usable. Maximize uses the current monitor work area. Double-click empty title bar space to toggle the window size. Rebuild with gesture.sh in the separate test runtime first. For a 96 DPI unmaximized test window run tests/window/check.sh from the runtime directory. Test pointer drags, scrolling, maximize and restore independently.
