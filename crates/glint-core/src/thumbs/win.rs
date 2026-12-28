@@ -141,6 +141,9 @@ fn cached(path: &Path, size: u32) -> Result<Pixels, Failed> {
 }
 
 pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
+    if let Some(result) = crate::mac_media::thumbnail(path, size, lookup) {
+        return result;
+    }
     // A program or a shortcut is shown by its icon, which isn't in Windows' cache. Windows is only asked about a
     // shortcut that has none, for a picture of the file it leads to.
     if let Some(carrier) = icon::Carrier::of(path) {

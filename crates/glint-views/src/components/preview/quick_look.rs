@@ -429,6 +429,10 @@ pub fn open(window: &mut Window, cx: &mut App) {
     }
     let explorer = explorer::explorer(cx);
     let entry = looked(explorer.read(cx));
+    if entry.as_ref().is_some_and(|e| glint_core::mac_media::preview(&e.path)) {
+        explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
+        return;
+    }
     explorer.update(cx, |explorer, cx| explorer.set_quick_look(entry.is_some(), cx));
     let Some(entry) = entry else {
         return;
