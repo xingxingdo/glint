@@ -316,15 +316,30 @@ final class MediaService {
         guard (try? fm.destinationOfSymbolicLink(atPath:drive.path)) != nil else {return nil}
         return drive.resolvingSymlinksInPath().appendingPathComponent(parts.dropFirst().joined(separator:"/"))
     }
+    // Wine may still be completing its Win32 rename when Darwin reports the new name.
+    // Process each ID once and leave the input in place until that handle has settled.
+    private var consumed = Set<String>()
+    private static func publish(_ bytes:Data, _ url:URL) {
+        let stage = url.appendingPathExtension("writing")
+        do {
+            try bytes.write(to:stage)
+            if rename(stage.path,url.path) != 0 { try? fm.removeItem(at:stage) }
+        } catch { try? fm.removeItem(at:stage) }
+    }
     private func drain() {
         guard let files = try? fm.contentsOfDirectory(atPath:inbox.path) else {return}
         for id in files where id.range(of:"^[0-9]+-[0-9]+$",options:.regularExpression) != nil {
             let file = inbox.appendingPathComponent(id)
-            defer {try? fm.removeItem(at:file)}
+            guard !consumed.contains(id) else {continue}
             guard let data = try? Data(contentsOf:file),data.count <= 262144,
                   let req = try? JSONDecoder().decode(Request.self,from:data) else {continue}
+            consumed.insert(id)
+            reader.asyncAfter(deadline:.now()+1) { [weak self] in
+                try? fm.removeItem(at:file)
+                self?.consumed.remove(id)
+            }
             let reply = root.appendingPathComponent(id)
-            guard let url = resolve(req.path) else {try? Data().write(to:reply,options:.atomic);continue}
+            guard let url = resolve(req.path) else {Self.publish(Data(),reply);continue}
             if req.kind == "preview" && movies.contains(url.pathExtension.lowercased()) {
                 DispatchQueue.main.async { [weak self] in self?.preview.play(url) }
             } else if req.kind == "thumb", (16...1024).contains(req.size) {
@@ -332,7 +347,7 @@ final class MediaService {
                     autoreleasepool {
                         let regular = (try? url.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true
                         let blob = regular ? thumbnail(url,edge:req.size) : Data()
-                        try? blob.write(to:reply,options:.atomic)
+                        Self.publish(blob,reply)
                     }
                 }
             }
