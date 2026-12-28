@@ -16,5 +16,22 @@
   "cmd+shift+h": "go-home",
   "cmd+shift+r": "reveal",
   "cmd+shift+c": "copy-path",
-  "cmd+q": "close-window"
+  "cmd+q": "close-window",
+  "cmd+alt+c": "copy-other",
+  "cmd+x": "cut-files",
+  "cmd+delete": "trash",
+  "cmd+z": "ctrl+z",
+  "cmd+shift+z": "ctrl+y",
+  "cmd+shift+n": "ctrl+shift+n",
+  "cmd+alt+0": "alt+0",
+  "cmd+alt+1": "alt+1",
+  "cmd+alt+2": "alt+2",
+  "cmd+alt+3": "alt+3",
+  "cmd+alt+4": "alt+4",
+  "cmd+alt+5": "alt+5",
+  "cmd+alt+6": "alt+6",
+  "cmd+alt+7": "alt+7",
+  "cmd+alt+t": "alt+t",
+  "cmd+alt+r": "f2",
+  "cmd+alt+p": "alt+p"
 }

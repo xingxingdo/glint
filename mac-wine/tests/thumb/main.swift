@@ -47,6 +47,23 @@ for size in sizes {
  let k=String(size)
  if hashes[k+"Archive.zip"]==hashes[k+"Landscape.png"] || hashes[k+"Empty.zip"]==hashes[k+"Documents.zip"] { failed.append("ZIP badge or count") }
 }
+// Exercise a complete file request over the same directory watcher as thumbnails.
+let source = folder.appendingPathComponent("Landscape.png")
+let destination = work.appendingPathComponent("Copy Đồ án.png")
+let job = ["op":"copy","pairs":[[winePath(source),winePath(destination)]]] as [String:Any]
+let contents = try JSONSerialization.data(withJSONObject:job)
+for id in ["op-2-10","op-2-11"] {
+    let reply = service.root.appendingPathComponent(id)
+    try contents.write(to:service.root.appendingPathComponent("in/"+id),options:.atomic)
+    let limit=Date().addingTimeInterval(5)
+    while !fm.fileExists(atPath:reply.path), Date() < limit {RunLoop.current.run(until:Date().addingTimeInterval(0.01))}
+    let data = try Data(contentsOf:reply)
+    let decoded = try JSONSerialization.jsonObject(with:data) as! [String:Any]
+    if id=="op-2-10" {
+        if decoded["value"] as? [String] != [winePath(destination)] {failed.append("copy receipt")}
+    } else if decoded["error"] == nil {failed.append("collision")}
+    if try Data(contentsOf:source) != Data(contentsOf:destination) {failed.append("file bytes")}
+}
 service.stop()
 print(files.count * repeats * sizes.count,"requests",Date().timeIntervalSince(start),"s",failed)
 exit(failed.isEmpty ? 0 : 1)

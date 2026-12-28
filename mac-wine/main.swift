@@ -69,18 +69,33 @@ func run(_ action:String)throws->[URL] {
  proc.executableURL=URL(fileURLWithPath:"/bin/bash")
  proc.arguments=["start-original.sh","keys"]
  var env=ProcessInfo.processInfo.environment
- env["GLINT_SHORTCUT"]=action=="move-other" ? "" : try shortcut(action,mac:false).2
+ let ticket=UUID().uuidString
+ let read=livePanes?.deletingLastPathComponent().appendingPathComponent("read-selection")
+ if action=="move-other" {
+  guard let read else {throw Issue("Chưa kết nối với Glint.")}
+  try ticket.write(to:read,atomically:true,encoding:.utf8)
+ }
+ defer {if action=="move-other",let read {try? fm.removeItem(at:read)}}
+ env["GLINT_SHORTCUT"]=try shortcut(action=="move-other" ? "ctrl+shift+f10" : action,mac:false).2
  proc.environment=env
  proc.standardOutput=pipe
  try proc.run()
- let bytes=pipe.fileHandleForReading.readDataToEndOfFile()
+ _=pipe.fileHandleForReading.readDataToEndOfFile()
  proc.waitUntilExit()
- guard proc.terminationStatus==0 else { throw Issue("Hãy chọn tệp trong Glint rồi nhả phím tắt. Chưa chuyển tệp nào.") }
+ guard proc.terminationStatus==0 else { throw Issue("Glint đã mất tiêu điểm hoặc phím vẫn đang được giữ. Hãy chọn lại tệp rồi thử lại.") }
  if action != "move-other" {return []}
- guard let text=String(data:bytes,encoding:.utf8) else {throw Issue("Invalid selection")}
- let lines=text.split(whereSeparator:{$0.isNewline}).map(String.init)
- guard let first=lines.first,let total=Int(first.split(separator:" ").last ?? ""),total>0,total==lines.count-1 else {throw Issue("Hãy chọn ít nhất một tệp.")}
- return try lines.dropFirst().map(local)
+ struct Selection: Decodable {let id:String; let paths:[String]}
+ if let url=read?.deletingLastPathComponent().appendingPathComponent("selection.json") {
+  for _ in 0..<100 {
+   if let data=try? Data(contentsOf:url),let response=try? JSONDecoder().decode(Selection.self,from:data),response.id==ticket {
+    try? fm.removeItem(at:url)
+    guard !response.paths.isEmpty else {break}
+    return try response.paths.map(local)
+   }
+   usleep(15000)
+  }
+ }
+ throw Issue("Hãy chọn tệp trong khung danh sách.")
 }
 // Verify the same directory and the same regular files across the confirmation dialog.
 struct FileIdentity:Equatable {
@@ -157,7 +172,8 @@ func shortcut(_ spec:String,mac:Bool)throws->(UInt32,UInt32,String){
  var modifiers=0
  for (name,flag) in [("cmd",cmdKey),("ctrl",controlKey),("shift",shiftKey),("alt",optionKey)] where parts.contains(name){modifiers |= flag}
  let k:Int,vk:Int
- if last.first=="f",let n=Int(last.dropFirst()),(1...12).contains(n){k=functionKeys[n-1];vk=111+n}
+ if last=="delete", !mac || parts.contains("cmd") {k=51;vk=46}
+ else if last.first=="f",let n=Int(last.dropFirst()),(1...12).contains(n){k=functionKeys[n-1];vk=111+n}
  else if last.count==1,let c=last.first,c.isASCII,(c.isLetter || c.isNumber),let n=letters.firstIndex(of:c),let v=last.uppercased().utf8.first,!mac || parts.contains("cmd") || parts.contains("ctrl") || parts.contains("alt"){k=n;vk=Int(v)}
  else {throw Issue("Phím tắt không hợp lệ — "+spec)}
  return (UInt32(k),UInt32(modifiers),["ctrl","shift","alt"].map{parts.contains($0) ? "1":"0"}.joined()+String(UnicodeScalar(vk)!))
@@ -172,46 +188,11 @@ func mappings()throws->[String:String]{
  }
  return map
 }
-let macCommands:Set<String> = ["close-window","move-other","copy-files","paste-files","open-mac","reveal","folder-picker","show-folder","copy-path","go-home"]
+let macCommands:Set<String> = ["close-window","move-other","copy-other","trash","cut-files","copy-files","paste-files","open-mac","reveal","folder-picker","show-folder","copy-path","go-home"]
 func currentFolder()throws->URL {
  let s=try activeSession()
  guard s.panes.indices.contains(s.activePane) else {throw Issue("Chưa có thư mục đang mở.")}
  return try s.panes[s.activePane].folder().resolvingSymlinksInPath()
-}
-func paste() throws {
- let clipboard=NSPasteboard.general
- let files=clipboard.readObjects(forClasses:[NSURL.self],options:[.urlReadingFileURLsOnly:true]) as? [URL] ?? []
- if files.isEmpty {
-   if clipboard.string(forType:.string) != nil {_=try run("ctrl+v");return}
-   throw Issue("Hãy dùng ⌘C để sao chép tệp từ Finder hoặc Glint trước.")
- }
- let dest=try currentFolder()
- var names=Set<String>()
- for f in files {
-  let attrs=try fm.attributesOfItem(atPath:f.path)
-  guard attrs[.type] as? FileAttributeType == .typeRegular else {throw Issue("Chức năng dán trên Mac hiện chỉ hỗ trợ tệp thông thường.")}
-  guard names.insert(f.lastPathComponent.lowercased()).inserted,!fm.fileExists(atPath:dest.appendingPathComponent(f.lastPathComponent).path) else {throw Issue("Trùng tên, chưa sao chép tệp nào. "+f.lastPathComponent)}
- }
- let transfer=try Transfer(files,dest)
- let alert=NSAlert()
- alert.messageText="Sao chép \(files.count) tệp vào \(dest.lastPathComponent)?"
- alert.informativeText=dest.path+"\n\n"+files.prefix(10).map(\.lastPathComponent).joined(separator:"\n")
- alert.addButton(withTitle:"Sao chép")
- alert.addButton(withTitle:"Hủy").keyEquivalent="\u{1b}"
- NSApp.activate(ignoringOtherApps:true)
- guard alert.runModal() == .alertFirstButtonReturn else {return}
- guard try currentFolder().path==dest.path else {throw Issue("Thư mục đã thay đổi. Hãy thử lại.")}
- try transfer.confirm(files,dest)
- for f in files where fm.fileExists(atPath:dest.appendingPathComponent(f.lastPathComponent).path) {
-  throw Issue("Đã xuất hiện tệp trùng tên. Chưa sao chép tệp nào. "+f.lastPathComponent)
- }
- for (n,f) in files.enumerated(){
-  do {
-   guard try FileIdentity(f)==transfer.sources[n],try FileIdentity(dest,directory:true)==transfer.destination else {throw Issue("Tệp hoặc đích đã thay đổi.")}
-   try fm.copyItem(at:f,to:dest.appendingPathComponent(f.lastPathComponent))
-  }
-  catch {throw Issue("Đã sao chép \(n)/\(files.count) tệp. "+error.localizedDescription)}
- }
 }
 func navigate(_ folder:URL)throws{
  guard !folder.path.contains("\\") else {throw Issue("Tên thư mục chứa dấu gạch chéo ngược.")}
@@ -231,13 +212,53 @@ func windowRequest(_ action:String)throws{
 func needsMovePrompt(_ shortcut:String) -> Bool {
  shortcut.lowercased() != "cmd+m"
 }
+// Bind Cmd+M to the actual files and destination observed before dispatching Glint's undoable move.
+final class MoveGuard {
+ private let lock=NSLock()
+ private var pending: (expires:TimeInterval, check:([URL],[URL])throws->Void)?
+ func arm(_ files:[URL],_ folders:[URL]) throws {
+  try validate(files,folders)
+  let transfer=try Transfer(files,folders[1])
+  guard try pair().map(\.path)==folders.map(\.path) else {throw Issue("Khung đã đổi.")}
+  lock.lock();defer{lock.unlock()}
+  let now=ProcessInfo.processInfo.systemUptime
+  if let pending,pending.expires>now {throw Issue("Glint đang chờ chuyển tệp.")}
+  pending=(now+10,{ sources,targets in
+   guard try pair().map(\.path)==folders.map(\.path),
+         files.map(\.path)==sources.map(\.path),
+         targets.map(\.path)==files.map({folders[1].appendingPathComponent($0.lastPathComponent).path})
+   else {throw Issue("Selection or pane changed. Nothing moved.")}
+   try validate(files,folders)
+   try transfer.confirm(files,folders[1])
+  })
+ }
+ func cancel(){lock.lock();pending=nil;lock.unlock()}
+ func verify(_ sources:[URL],_ targets:[URL]) throws {
+  lock.lock()
+  let item=pending
+  pending=nil
+  lock.unlock()
+  if let item {
+   guard item.expires>=ProcessInfo.processInfo.systemUptime else {throw Issue("Move expired. Please retry.")}
+   try item.check(sources,targets)
+  }
+ }
+}
+let immediateMove=MoveGuard()
 func execute(_ action:String,confirmMove:Bool=true)throws {
  switch action {
  case "close-window": try windowRequest("close")
+ case "copy-other": _=try run("ctrl+shift+f8")
+ case "trash": _=try run("delete")
+ case "cut-files": _=try run("ctrl+x")
  case "move-other":
   let folders=try pair()
   let files=try run(action)
-  try move(files,folders,confirm:confirmMove)
+  if confirmMove {try move(files,folders)}
+  else {
+   try immediateMove.arm(files,folders)
+   do {_=try run("ctrl+shift+f9")} catch {immediateMove.cancel();throw error}
+  }
  case "show-folder":
   NSWorkspace.shared.open(try currentFolder())
  case "go-home": try navigate(fm.homeDirectoryForCurrentUser)
@@ -249,13 +270,11 @@ func execute(_ action:String,confirmMove:Bool=true)throws {
   panel.prompt="Mở trong Glint"
   NSApp.activate(ignoringOtherApps:true)
   if panel.runModal() == .OK,let url=panel.url {try navigate(url)}
- case "paste-files": try paste()
- case "copy-files","open-mac","reveal","copy-path":
+ case "paste-files": _=try run("ctrl+v")
+ case "copy-files": _=try run("ctrl+c")
+ case "open-mac","reveal","copy-path":
   let files=try run("move-other")
   switch action {
-  case "copy-files":
-   NSPasteboard.general.clearContents()
-   guard NSPasteboard.general.writeObjects(files.map{$0 as NSURL}) else {throw Issue("Không thể sao chép tệp vào clipboard.")}
   case "copy-path":
    NSPasteboard.general.clearContents()
    NSPasteboard.general.setString(files.map(\.path).joined(separator:"\n"),forType:.string)
@@ -376,6 +395,7 @@ class Controller:NSObject, NSApplicationDelegate {
   wine=p
   do {
    let service = try MediaService()
+   service.verifyMove = immediateMove.verify
    media = service
    livePanes = service.root.appendingPathComponent("panes.json")
    service.attach(p)

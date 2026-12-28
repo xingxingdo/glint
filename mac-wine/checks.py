@@ -1,7 +1,6 @@
 from pathlib import Path
 s=Path("main.swift").read_text().split("let app=NSApplication.shared")[0]
 s=s.replace('let work=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Glint Mac")','let work=URL(fileURLWithPath:fm.currentDirectoryPath).appendingPathComponent(UUID().uuidString)')
-s=s[:s.index(' let alert=NSAlert()')]+s[s.index(' guard try currentFolder().path'):]
 s=s.replace('NSPasteboard.general','privateClipboard')
 s=s.replace('let fm = FileManager.default','let privateClipboard=NSPasteboard.withUniqueName()\nlet fm = FileManager.default')
 s+=r'''
@@ -61,18 +60,28 @@ func tests()throws{
  reject{_=try shortcut("cmd++m",mac:true)}
  reject{_=try shortcut("cmd+m+",mac:true)}
  precondition(!needsMovePrompt("cmd+m") && needsMovePrompt("ctrl+m"))
+ let targets=files.map{b.appendingPathComponent($0.lastPathComponent)}
+ reject{try immediateMove.arm([a],[work,b])}
+ try immediateMove.arm(files,[a,b])
+ reject{try immediateMove.verify([a], [b.appendingPathComponent("Alpha")])}
+ try immediateMove.arm(files,[a,b])
+ try save(b,a)
+ reject{try immediateMove.verify(files,targets)}
+ try save(a,b)
+ try immediateMove.arm(files,[a,b])
+ reject{try immediateMove.verify(files,files)}
+ try immediateMove.arm(files,[a,b])
+ try immediateMove.verify(files,targets)
  try move(files,try pair(),confirm:needsMovePrompt("cmd+m"))
  try save(b,a)
  let moved=files.map{b.appendingPathComponent($0.lastPathComponent)}
  try move(moved,try pair(),confirm:false)
  try save(b,a)
- precondition(privateClipboard.writeObjects(files.map{$0 as NSURL}))
- try paste()
- for (i,f) in moved.enumerated() {
- let d=try Data(contentsOf:f), d2=try Data(contentsOf:files[i])
- precondition(d==Data([UInt8(i),42]) && d2==d)
+ for (i,f) in files.enumerated() {
+  let data=try Data(contentsOf:f)
+  precondition(data == Data([UInt8(i),42]))
  }
- reject{try paste()}
+ try Data([30]).write(to:moved[0])
  try save(a,b)
  reject{try move(files,try pair(),confirm:false)}
  reject{_=try local("C:\\ProgramData\\Microsoft")}
@@ -85,7 +94,7 @@ func tests()throws{
  precondition(map["cmd+m"]=="move-other" && map["ctrl+m"]=="move-other")
  try Data(#"{"cmd+shift+m":"move-other","shift+cmd+m":"ctrl+a"}"#.utf8).write(to:config)
  reject{_=try mappings()}
- print("PASS: two-way moves, private pasteboard copy, exact bytes, Unicode, no overwrite, single pane, same pane, symlinks, folder/type and path guards, Movies, shortcut collisions, invalid keys, duplicate sources, replaced files and destinations.")
+ print("PASS: two-way moves, exact bytes, Unicode, no overwrite, single pane, same pane, symlinks, folder/type and path guards, Movies, shortcut collisions, invalid keys, duplicate sources, replaced files and destinations.")
 }
 do {try tests()}catch{print(error);exit(1)}
 '''

@@ -1,4 +1,4 @@
-# Glint Mac 1.0.3 on Apple Silicon via Wine
+# Glint Mac 1.0.4 on Apple Silicon via Wine
 
 Local development setup for a modified Glint 1.0.0. The upstream GPUI window runs under Wine. The arm64 launcher handles Mac shortcuts, thumbnail generation and local movie playback. Binaries and user settings are excluded.
 
@@ -14,12 +14,17 @@ Use sibling work/ and outputs/ directories. Copy the files here into work/. Chec
 
 ## Shortcuts and limitations
 
-The Glint ⌘ menu edits and reloads Glint-Keys.json. Map Mac shortcuts using ctrl, cmd, alt, shift plus a letter, number or F1–F12 to a Glint shortcut using ctrl, shift or alt or the special action move-other. System-reserved keys may be unavailable. Only the main Glint process receives custom shortcuts. Compare is mapped to Ctrl+Shift+M. Cmd+Shift+G opens the native Mac folder picker. Cmd+C and Cmd+V support copying ordinary files via the Mac pasteboard, Cmd+O opens one file in the default Mac app, Cmd+Shift+R reveals items in Finder and Cmd+Shift+C copies POSIX paths. Cmd+Q requests a normal close. The Windows UI still displays the upstream shortcuts.
+The Glint ⌘ menu edits and reloads Glint-Keys.json. Keys accept ctrl, cmd, alt, shift with letters, numbers or F1–F12, plus cmd+delete. Some shortcuts are reserved by macOS. The bindings are active only in the Glint process. Cmd+Shift+G opens the Mac folder picker. Cmd+O opens one item, Cmd+Shift+R reveals items in Finder, Cmd+Shift+C copies paths and Cmd+Q closes the window. The original interface may show upstream shortcuts.
 
-Move requires two ordinary folders under Z: and regular files on the same volume. Glint exports the active folders to a private per-launch file before delayed session persistence. The helper reads these folders before and after getting the selection via Glint’s Copy. Copy replaces clipboard contents. Cmd+M with move-other transfers immediately. Ctrl+M and remapped combinations still ask. Check the destination pane before pressing Cmd+M. A move uses renamex_np with RENAME_EXCL per file and is outside Glint undo. A failure partway through a batch leaves earlier successful moves in place. An existing destination is never replaced.
+### File commands in 1.0.4
 
-Tests on M1 macOS 26.5 covered rendering, dual panes, moving two test files in both directions, collision handling, move confirmation, cancellation and the immediate Cmd+M shortcut. Rebuilding on a clean machine has not been verified. The Windows paste engine can return Not implemented, the command palette and shutdown can hang. Jump Lists, touch gestures and cloud sync support are incomplete. Do not use this build for critical files.
+Cmd+C/X/V dispatch Glint Copy/Cut/Paste. The Mac bridge exchanges file URLs with Finder. Cut is local to the session and clipboard generation. Cmd+Option+C copies to the other pane. Cmd+M moves selected regular files immediately to that pane. The launcher reads a nonce-bound selection without using the pasteboard. It checks both panes, file and destination identity and the exact move list before allowing the move. Check the destination before pressing it. Ctrl+M and other remaps of move-other keep the separate confirmation dialog, which only handles regular files and does not record undo. Ctrl+Shift+M compares files.
 
+Cmd+Delete requests macOS Trash. Permanent deletion is disabled. Cmd+Z and Cmd+Shift+Z request Glint undo and redo. The ordinary file operations use the private per-launch request directory. Copies are staged alongside their destination. Renames and moves use exclusive rename on the same volume. A collision or invalid item fails preflight. A failure during a batch leaves previously completed items in place. Explicit Windows background jobs and remote or archive workflows do not all use this bridge.
+
+Cmd+Option+R starts rename, Cmd+Option+P toggles the preview and Cmd+Option+T edits text tags. Cmd+Option+1 through 7 assign the first seven Glint labels, and 0 clears the Glint label. Click a sidebar color to toggle it on the selection. Shift-click or clear selection to search. Custom text marks use a separate extended attribute. Glint represents one label per item and preserves other Finder entries. The Finder palette is mapped by position. Full Finder multi-tag editing and indexing are not implemented. Filesystems must support extended attributes.
+
+A clean-machine installation, Jump Lists, touch gestures and cloud synchronization are unverified. The command palette and shutdown have previously stalled.
 
 When the helper is active, the This Mac page uses macOS mounted volumes and folder paths. Hidden mounts, disk images detected by diskutil and Wine aliases are excluded. Named local Favorites are resolved through the legacy shared list API without mounting devices. If it returns nothing, standard Mac locations and Glint pins remain available. Extra places are refreshed at launch. The helper updates the volume manifest on mount, unmount and volume rename. No Finder preferences are written. The existing Glint setting for hiding the drive section still applies to the sidebar. Windows-style controls and some Windows paths remain in the upstream UI. Windows automatic updates and native Windows preview handlers are off in this profile. Restart after changing the launcher. No runtime binaries or private state are included here.
 
@@ -36,7 +41,7 @@ Both preview placements use the same player. The arm64 helper reads play, pause,
 
 Space on a local video opens a separate preview. AVKit handles compatible MP4 and MOV files. Space or Escape closes that window. For other formats ffplay uses Space to pause and Escape or Q to close. Online-only items, video inside archives and every possible codec are outside the test coverage.
 
-Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwebp and FFmpeg with libx264, libx265 and ffplay. Set GLINT_REPEATS=10 for 600 thumbnail requests. The tests exercise the Swift service with synthetic files in a temporary folder. They check response dimensions and repeatability, ZIP covers and badges, AVKit playback time and ffplay window appearance. Verify the complete app separately in an isolated Wine prefix using its Grid and Space action.
+Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwebp and FFmpeg with libx264, libx265 and ffplay. Set GLINT_REPEATS=10 for 600 thumbnail requests. Set GLINT_TEST_TRASH=1 to include macOS Trash and restore on a unique synthetic file. The tests exercise the Swift service with synthetic files in a temporary folder. They check response dimensions and repeatability, ZIP covers and badges, AVKit playback time and ffplay window appearance. Verify the complete app separately in an isolated Wine prefix using its Grid and Space action.
 
 ## Window resizing
 

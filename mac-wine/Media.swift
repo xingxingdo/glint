@@ -373,6 +373,11 @@ final class MediaService {
     }
     // Wine may still be completing its Win32 rename when Darwin reports the new name.
     // Process each ID once and leave the input in place until that handle has settled.
+    private let operations = MacOperations()
+    var verifyMove: (([URL],[URL])throws->Void)? {
+        get {operations.verifyMove}
+        set {operations.verifyMove = newValue}
+    }
     private var consumed = Set<String>()
     fileprivate static func publish(_ bytes:Data, _ url:URL) {
         let stage = url.appendingPathExtension("writing")
@@ -383,9 +388,19 @@ final class MediaService {
     }
     private func drain() {
         guard let files = try? fm.contentsOfDirectory(atPath:inbox.path) else {return}
-        for id in files where id.range(of:"^[0-9]+-[0-9]+$",options:.regularExpression) != nil {
+        for id in files where id.range(of:"^(op-)?[0-9]+-[0-9]+$",options:.regularExpression) != nil {
             let file = inbox.appendingPathComponent(id)
             guard !consumed.contains(id) else {continue}
+            if id.hasPrefix("op-") {
+                let claimed = root.appendingPathComponent(id+".job")
+                guard rename(file.path,claimed.path)==0 else {continue}
+                let reply = root.appendingPathComponent(id)
+                operations.process(claimed) { data in
+                    Self.publish(data,reply)
+                    try? fm.removeItem(at:claimed)
+                }
+                continue
+            }
             guard let data = try? Data(contentsOf:file),data.count <= 262144,
                   let req = try? JSONDecoder().decode(Request.self,from:data) else {continue}
             consumed.insert(id)
@@ -426,7 +441,7 @@ private func favorites() -> [URL] {
     }
 }
 
-private func winePath(_ url:URL) -> String {
+func winePath(_ url:URL) -> String {
     "Z:" + url.path.replacingOccurrences(of:"/",with:"\\")
 }
 
