@@ -71,8 +71,41 @@ func run(_ action:String)throws->[URL] {
  guard let first=lines.first,let total=Int(first.split(separator:" ").last ?? ""),total>0,total==lines.count-1 else {throw Issue("Hãy chọn ít nhất một tệp.")}
  return try lines.dropFirst().map(local)
 }
+// Verify the same directory and the same regular files across the confirmation dialog.
+struct FileIdentity:Equatable {
+ let device:UInt64
+ let inode:UInt64
+ let date:Date?
+ let size:UInt64?
+ init(_ url:URL, directory:Bool = false)throws {
+  let a=try fm.attributesOfItem(atPath:url.path)
+  let type:FileAttributeType = directory ? .typeDirectory : .typeRegular
+  guard a[.type] as? FileAttributeType == type,
+        let volume=a[.systemNumber] as? NSNumber,let id=a[.systemFileNumber] as? NSNumber
+   else {throw Issue("Tệp hoặc thư mục không hợp lệ. Hãy kiểm tra lại lựa chọn.")}
+  device=volume.uint64Value
+  inode=id.uint64Value
+  date=directory ? nil : a[.modificationDate] as? Date
+  size=directory ? nil : (a[.size] as? NSNumber)?.uint64Value
+ }
+}
+struct Transfer {
+ let destination:FileIdentity
+ let sources:[FileIdentity]
+ init(_ files:[URL],_ dest:URL)throws {
+  destination=try FileIdentity(dest,directory:true)
+  sources=try files.map{try FileIdentity($0)}
+ }
+ func confirm(_ files:[URL],_ dest:URL)throws {
+  let current=try Transfer(files,dest)
+  guard current.destination == destination, current.sources == sources else {
+   throw Issue("Tệp nguồn hoặc thư mục đích đã thay đổi. Hãy chọn lại tệp.")
+  }
+ }
+}
 func validate(_ files:[URL],_ folders:[URL])throws {
- guard !files.isEmpty else {throw Issue("No files selected.")}
+ guard !files.isEmpty, folders.count==2 else {throw Issue("Hãy chọn tệp và mở đủ hai khung.")}
+ guard Set(files.map(\.path)).count==files.count else {throw Issue("Danh sách có tệp bị trùng.")}
  let destination=folders[1]
  let dev=try fm.attributesOfItem(atPath:destination.path)[.systemNumber] as? NSNumber
  for f in files {
@@ -84,7 +117,7 @@ func validate(_ files:[URL],_ folders:[URL])throws {
 }
 func move(_ files:[URL],_ folders:[URL])throws {
  try validate(files,folders)
- let attrs=try files.map{try fm.attributesOfItem(atPath:$0.path)[.systemFileNumber] as? NSNumber}
+ let transfer=try Transfer(files,folders[1])
  let prompt=NSAlert()
   prompt.messageText="Chuyển \(files.count) tệp đến \(folders[1].lastPathComponent)?"
   prompt.informativeText=folders[0].path+"\n→ "+folders[1].path+"\n\n"+files.prefix(8).map(\.lastPathComponent).joined(separator:"\n")+(files.count>8 ? "\n…":"")+"\n\nGlint không thể hoàn tác thao tác này."
@@ -92,27 +125,28 @@ func move(_ files:[URL],_ folders:[URL])throws {
   prompt.addButton(withTitle:"Hủy").keyEquivalent="\u{1b}"
   NSApp.activate(ignoringOtherApps:true)
   guard prompt.runModal() == .alertFirstButtonReturn else {return}
- guard try pair().map(\.path)==folders.map(\.path) else {throw Issue("The panes changed. Please try again.")}
+ guard try pair().map(\.path)==folders.map(\.path) else {throw Issue("Khung thư mục đã đổi. Hãy thử lại.")}
  try validate(files,folders)
+ try transfer.confirm(files,folders[1])
  for (i,f) in files.enumerated(){
-  guard let before=attrs[i],try fm.attributesOfItem(atPath:f.path)[.systemFileNumber] as? NSNumber==before else {throw Issue("Selection changed after \(i) moves.")}
+  guard try FileIdentity(f)==transfer.sources[i],try FileIdentity(folders[1],directory:true)==transfer.destination else {throw Issue("Tệp hoặc đích đã đổi sau khi chuyển \(i) tệp.")}
   if renamex_np(f.path,folders[1].appendingPathComponent(f.lastPathComponent).path,UInt32(RENAME_EXCL)) != 0 {
    let reason=String(cString:strerror(errno))
-   throw Issue("Moved \(i) of \(files.count). Stopped at \(f.lastPathComponent) — "+reason)
+   throw Issue("Đã chuyển \(i)/\(files.count) tệp. Dừng tại \(f.lastPathComponent) — "+reason)
   }
  }
 }
 let letters=Array("asdfhgzxcv bqwerty123465=97-80]ou[ip lj'k;\\,/nm. ")
 let functionKeys=[122,120,99,118,96,97,98,100,101,109,103,111]
 func shortcut(_ spec:String,mac:Bool)throws->(UInt32,UInt32,String){
- var parts=spec.lowercased().split(separator:"+").map(String.init)
- guard let last=parts.popLast(),Set(parts).count==parts.count,parts.allSatisfy({["ctrl","cmd","alt","shift"].contains($0)}),mac || !parts.contains("cmd") else {throw Issue("Invalid shortcut "+spec)}
+ var parts=spec.lowercased().split(separator:"+",omittingEmptySubsequences:false).map(String.init)
+ guard let last=parts.popLast(),Set(parts).count==parts.count,parts.allSatisfy({["ctrl","cmd","alt","shift"].contains($0)}),mac || !parts.contains("cmd") else {throw Issue("Phím tắt không hợp lệ — "+spec)}
  var modifiers=0
  for (name,flag) in [("cmd",cmdKey),("ctrl",controlKey),("shift",shiftKey),("alt",optionKey)] where parts.contains(name){modifiers |= flag}
  let k:Int,vk:Int
  if last.first=="f",let n=Int(last.dropFirst()),(1...12).contains(n){k=functionKeys[n-1];vk=111+n}
  else if last.count==1,let c=last.first,c.isASCII,(c.isLetter || c.isNumber),let n=letters.firstIndex(of:c),let v=last.uppercased().utf8.first,!mac || parts.contains("cmd") || parts.contains("ctrl") || parts.contains("alt"){k=n;vk=Int(v)}
- else {throw Issue("Invalid shortcut "+spec)}
+ else {throw Issue("Phím tắt không hợp lệ — "+spec)}
  return (UInt32(k),UInt32(modifiers),["ctrl","shift","alt"].map{parts.contains($0) ? "1":"0"}.joined()+String(UnicodeScalar(vk)!))
 }
 func mappings()throws->[String:String]{
@@ -120,7 +154,7 @@ func mappings()throws->[String:String]{
  var seen=Set<String>()
  for (key,value) in map {
   let (code,mods,_)=try shortcut(key,mac:true)
-  guard seen.insert("\(code)-\(mods)").inserted else {throw Issue("Duplicate shortcut "+key)}
+  guard seen.insert("\(code)-\(mods)").inserted else {throw Issue("Phím tắt bị trùng — "+key)}
   if !macCommands.contains(value) {_=try shortcut(value,mac:false)}
  }
  return map
@@ -145,6 +179,7 @@ func paste() throws {
   guard attrs[.type] as? FileAttributeType == .typeRegular else {throw Issue("Chức năng dán trên Mac hiện chỉ hỗ trợ tệp thông thường.")}
   guard names.insert(f.lastPathComponent.lowercased()).inserted,!fm.fileExists(atPath:dest.appendingPathComponent(f.lastPathComponent).path) else {throw Issue("Trùng tên, chưa sao chép tệp nào. "+f.lastPathComponent)}
  }
+ let transfer=try Transfer(files,dest)
  let alert=NSAlert()
  alert.messageText="Sao chép \(files.count) tệp vào \(dest.lastPathComponent)?"
  alert.informativeText=dest.path+"\n\n"+files.prefix(10).map(\.lastPathComponent).joined(separator:"\n")
@@ -153,8 +188,15 @@ func paste() throws {
  NSApp.activate(ignoringOtherApps:true)
  guard alert.runModal() == .alertFirstButtonReturn else {return}
  guard try currentFolder().path==dest.path else {throw Issue("Thư mục đã thay đổi. Hãy thử lại.")}
+ try transfer.confirm(files,dest)
+ for f in files where fm.fileExists(atPath:dest.appendingPathComponent(f.lastPathComponent).path) {
+  throw Issue("Đã xuất hiện tệp trùng tên. Chưa sao chép tệp nào. "+f.lastPathComponent)
+ }
  for (n,f) in files.enumerated(){
-  do {try fm.copyItem(at:f,to:dest.appendingPathComponent(f.lastPathComponent))}
+  do {
+   guard try FileIdentity(f)==transfer.sources[n],try FileIdentity(dest,directory:true)==transfer.destination else {throw Issue("Tệp hoặc đích đã thay đổi.")}
+   try fm.copyItem(at:f,to:dest.appendingPathComponent(f.lastPathComponent))
+  }
   catch {throw Issue("Đã sao chép \(n)/\(files.count) tệp. "+error.localizedDescription)}
  }
 }
@@ -209,6 +251,30 @@ func execute(_ action:String)throws {
   }
  default: _=try run(action)
  }
+}
+// Only correct the exact workspace offset measured by the Wine window on close.
+// Do not infer positions for other screens, maximized windows or unrelated files.
+func restoredFrame(_ saved:Data, _ snapshot:Data) -> Data? {
+ guard snapshot.count==24,
+       var object=try? JSONSerialization.jsonObject(with:saved) as? [String:Any],
+       object["maximized"] as? Bool == false else { return nil }
+ let rect=snapshot.withUnsafeBytes { bytes in
+  (0..<6).map { Int(bytes.loadUnaligned(fromByteOffset:4*$0,as:Int32.self)) }
+ }
+ guard rect[0]<rect[2],rect[1]<rect[3],
+       rect[4]>=0,rect[5]>=0,rect[4]+rect[5]>0 else {return nil}
+ for (index,key) in ["left","top","right","bottom"].enumerated() {
+  guard let value=object[key] as? Int,value==rect[index]-rect[4+index%2] else {return nil}
+  object[key]=rect[index]
+ }
+ return try? JSONSerialization.data(withJSONObject:object)
+}
+func saveFrame(_ root:URL) {
+ let file=work.appendingPathComponent("original/data/window.json")
+ guard let measured=try? Data(contentsOf:root.appendingPathComponent("placement")),
+       let saved=try? Data(contentsOf:file),
+       let corrected=restoredFrame(saved,measured) else {return}
+ try? corrected.write(to:file,options:.atomic)
 }
 let app=NSApplication.shared
 app.setActivationPolicy(.accessory)
@@ -284,7 +350,13 @@ class Controller:NSObject, NSApplicationDelegate {
   p.executableURL=URL(fileURLWithPath:"/bin/bash")
   p.currentDirectoryURL=work
   p.arguments=["start-media.sh","restore"]
-  p.terminationHandler={_ in DispatchQueue.main.async{controller.media?.stop();app.terminate(nil)}}
+  p.terminationHandler={proc in DispatchQueue.main.async{
+   if let media=controller.media {
+    if proc.terminationStatus==0 {saveFrame(media.root)}
+    media.stop()
+   }
+   app.terminate(nil)
+  }}
   wine=p
   do {
    let service = try MediaService()

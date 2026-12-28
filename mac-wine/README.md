@@ -1,4 +1,4 @@
-# Glint Mac 1.0.1 on Apple Silicon via Wine
+# Glint Mac 1.0.2 on Apple Silicon via Wine
 
 Local development setup for a modified Glint 1.0.0. The upstream GPUI window runs under Wine. The arm64 launcher handles Mac shortcuts, thumbnail generation and local movie playback. Binaries and user settings are excluded.
 
@@ -39,3 +39,16 @@ Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwe
 ## Window resizing
 
 The compatibility DLL handles WM_NCHITTEST for normal resizable windows. Wine puts part of the original frame outside the visible Mac content. The expanded edge includes a narrower right strip for scrollbar access and leaves the title buttons usable. Maximize uses the current monitor work area. Double-click empty title bar space to toggle the window size. Rebuild with gesture.sh in the separate test runtime first. For a 96 DPI unmaximized test window run tests/window/check.sh from the runtime directory. Test pointer drags, scrolling, maximize and restore independently.
+
+### Glint Mac 1.0.2
+
+For the optional wider grip, run the following once from the private Glint Mac runtime after setting up Wine. It affects only the left Option key in Glint-media.exe. Keep right Option available for typing. Check for an existing customization first.
+
+```bash
+source ./env.sh
+wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
+```
+
+The bottom-right grip covers 34 Win32 pixels at 96 DPI, including the hidden frame. Other corners extend along each edge to leave the adjacent control clickable. Holding left Option expands the edge to 36 and each corner to 52. The close handler records the normal frame in the launcher's temporary directory. On clean exit the launcher corrects the saved coordinates only if the entire rectangle matches the measured work area offset. An unrelated move, maximized state or malformed snapshot is ignored.
+
+Move and paste now check source identities and the destination directory across confirmation and again during the operation. A changed source or destination stops the operation. A batch is still not transactional. Earlier successful file transfers remain in effect.

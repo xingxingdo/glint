@@ -29,6 +29,28 @@ func tests()throws{
  let link=a.appendingPathComponent("shortcut")
  try fm.createSymbolicLink(at:link,withDestinationURL:files[0])
  reject{try validate([link],[a,b])}
+ reject{try move([files[0],files[0]],try pair())}
+ let normal=Data(#"{"left":320,"top":135,"right":1460,"bottom":845,"maximized":false}"#.utf8)
+ let actual:[Int32]=[320,165,1460,875,0,30]
+ let snapshot=actual.withUnsafeBytes {Data($0)}
+ let adjusted=restoredFrame(normal,snapshot)!
+ let restored=try JSONSerialization.jsonObject(with:adjusted) as! [String:Any]
+ precondition(restored["top"] as? Int == 165 && restored["bottom"] as? Int == 875)
+ precondition(restoredFrame(adjusted,snapshot)==nil && restoredFrame(normal,Data())==nil)
+ let temp=a.appendingPathComponent("changed.txt")
+ try Data([0]).write(to:temp)
+ let transfer=try Transfer([temp],b)
+ try Data([0,1]).write(to:temp,options:.atomic)
+ reject{try transfer.confirm([temp],b)}
+ try fm.removeItem(at:temp)
+ try fm.createDirectory(at:temp,withIntermediateDirectories:false)
+ reject{try transfer.confirm([temp],b)}
+ let original=try Transfer(files,b)
+ try fm.moveItem(at:b,to:work.appendingPathComponent("old-destination"))
+ try fm.createDirectory(at:b,withIntermediateDirectories:false)
+ reject{try original.confirm(files,b)}
+ reject{_=try shortcut("cmd++m",mac:true)}
+ reject{_=try shortcut("cmd+m+",mac:true)}
  try move(files,try pair())
  try save(b,a)
  let moved=files.map{b.appendingPathComponent($0.lastPathComponent)}
@@ -53,7 +75,7 @@ func tests()throws{
  precondition(map["cmd+m"]=="move-other" && map["ctrl+m"]=="move-other")
  try Data(#"{"cmd+shift+m":"move-other","shift+cmd+m":"ctrl+a"}"#.utf8).write(to:config)
  reject{_=try mappings()}
- print("PASS: two-way moves, private pasteboard copy, exact bytes, Unicode, no overwrite, single pane, same pane, symlinks, folder/type and path guards, Movies, shortcut collisions.")
+ print("PASS: two-way moves, private pasteboard copy, exact bytes, Unicode, no overwrite, single pane, same pane, symlinks, folder/type and path guards, Movies, shortcut collisions, invalid keys, duplicate sources, replaced files and destinations.")
 }
 do {try tests()}catch{print(error);exit(1)}
 '''

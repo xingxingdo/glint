@@ -25,6 +25,7 @@ typedef Result (*WindowHook)(Ptr,unsigned,Word,Result,Word,Word);
 API int GetWindowRect(Ptr,Frame *);
 API unsigned GetDpiForWindow(Ptr);
 API int IsZoomed(Ptr);
+API short GetKeyState(int);
 API int PostMessageW(Ptr,unsigned,Word,Result);
 API int IsIconic(Ptr);
 API int SetWindowSubclass(Ptr,WindowHook,Word,Word);
@@ -53,20 +54,54 @@ static int resizeHit(Ptr window,Result point) {
     if (l<0 || t<0 || right<0 || b<0) return 0;
     unsigned dpi=GetDpiForWindow(window);
     if (!dpi) dpi=96;
-    int edge=(10*dpi+48)/96, corner=(17*dpi+48)/96;
-    // Leave room for the vertical scrollbar and the close button.
-    int narrow=(8*dpi+48)/96, closeCorner=(14*dpi+48)/96;
-    if (l<corner && t<corner) return HTTOPLEFT;
-    if (right<closeCorner && t<closeCorner) return HTTOPRIGHT;
-    if (l<corner && b<corner) return HTBOTTOMLEFT;
+    // Option lets the user aim well inside a border, even over the scrollbar.
+    // Without it, keep the scroll thumb and the title and settings controls clickable.
+    int assist=(GetKeyState(0x12) & 0x8000) != 0;
+    int edge=((assist ? 36 : 16)*dpi+48)/96;
+    int corner=((assist ? 52 : 34)*dpi+48)/96;
+    int narrow=assist ? edge : (9*dpi+48)/96;
+    int cap=assist ? edge : (14*dpi+48)/96;
+    int rightGrip=(right<narrow || ((t<(int)dpi || b<(int)(44*dpi/96)) && right<cap));
+    if (l<corner && t<corner && (l<edge || t<cap)) return HTTOPLEFT;
+    if (right<corner && t<corner && (right<cap || t<cap)) return HTTOPRIGHT;
+    if (l<corner && b<corner && (l<edge || b<edge)) return HTBOTTOMLEFT;
     if (right<corner && b<corner) return HTBOTTOMRIGHT;
     if (l<edge) return HTLEFT;
-    if (right<narrow) return HTRIGHT;
-    if (t<edge) return HTTOP;
+    if (rightGrip) return HTRIGHT;
+    if (t<cap) return HTTOP;
     if (b<edge) return HTBOTTOM;
     return 0;
 }
+API unsigned GetEnvironmentVariableW(const unsigned short *,unsigned short *,unsigned);
+API Ptr CreateFileW(const unsigned short *,unsigned,unsigned,Ptr,unsigned,unsigned,Ptr);
+API int WriteFile(Ptr,const void *,unsigned,unsigned *,Ptr);
+API int CloseHandle(Ptr);
+
+// Wine's GetWindowPlacement reports workspace coordinates but this build
+// restores the same values as screen coordinates. Record the true closing
+// rect privately. Only the launcher may reconcile Glint's saved normal rect.
+static void recordPlacement(Ptr window) {
+    struct { Frame rect; Pair offset; } snapshot;
+    Monitor mon;
+    mon.size=sizeof mon;
+    if (IsZoomed(window) || IsIconic(window) || !GetWindowRect(window,&snapshot.rect) ||
+        !GetMonitorInfoW(MonitorFromWindow(window,2),&mon)) return;
+    snapshot.offset.x=mon.work.left-mon.bounds.left;
+    snapshot.offset.y=mon.work.top-mon.bounds.top;
+    if (!(snapshot.offset.x || snapshot.offset.y)) return;
+    unsigned short path[1024];
+    unsigned n=GetEnvironmentVariableW(L"GLINT_MAC_MEDIA",path,1000);
+    if (!n || n>=1000) return;
+    const unsigned short *suffix=L"\\placement";
+    do {path[n++]=*suffix;} while (*suffix++);
+    Ptr file=CreateFileW(path,0x40000000,0,0,2,0x80,0);
+    if (file==(Ptr)-1) return;
+    unsigned written;
+    WriteFile(file,&snapshot,sizeof snapshot,&written,0);
+    CloseHandle(file);
+}
 static Result frameProc(Ptr window,unsigned msg,Word wp,Result lp,Word id,Word data) {
+    if (msg==0x10) recordPlacement(window); // WM_CLOSE
     // Use Wine system commands, as for double-clicking the title bar.
     // Only toggle after pressing and releasing on the same control.
     if (msg==WM_NCLBUTTONDOWN && wp==HTMAXBUTTON) {
