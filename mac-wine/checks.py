@@ -1,7 +1,6 @@
 from pathlib import Path
 s=Path("main.swift").read_text().split("let app=NSApplication.shared")[0]
 s=s.replace('let work=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Glint Mac")','let work=URL(fileURLWithPath:fm.currentDirectoryPath).appendingPathComponent(UUID().uuidString)')
-s=s[:s.index(' let prompt=NSAlert()')]+s[s.index(' guard try pair().map'):]
 s=s[:s.index(' let alert=NSAlert()')]+s[s.index(' guard try currentFolder().path'):]
 s=s.replace('NSPasteboard.general','privateClipboard')
 s=s.replace('let fm = FileManager.default','let privateClipboard=NSPasteboard.withUniqueName()\nlet fm = FileManager.default')
@@ -23,6 +22,16 @@ func tests()throws{
  reject{_=try pair()}
  try save(a,a)
  reject{_=try pair()}
+ try save(a,b)
+ livePanes=work.appendingPathComponent("panes.json")
+ reject{_=try pair()}
+ let snapshotPanes=try JSONSerialization.jsonObject(with:Data(contentsOf:stateFile)) as! [String:Any]
+ let live=(snapshotPanes["state"] as! [String:Any])["session"]!
+ try JSONSerialization.data(withJSONObject:live).write(to:livePanes!)
+ try save(b,a)
+ let active=try pair()
+ precondition(active[0].path==a.path && active[1].path==b.path)
+ livePanes=nil
  try save(a,b)
  reject{try validate([a], [a,b])}
  reject{try validate(files,[b,a])}
@@ -51,10 +60,11 @@ func tests()throws{
  reject{try original.confirm(files,b)}
  reject{_=try shortcut("cmd++m",mac:true)}
  reject{_=try shortcut("cmd+m+",mac:true)}
- try move(files,try pair())
+ precondition(!needsMovePrompt("cmd+m") && needsMovePrompt("ctrl+m"))
+ try move(files,try pair(),confirm:needsMovePrompt("cmd+m"))
  try save(b,a)
  let moved=files.map{b.appendingPathComponent($0.lastPathComponent)}
- try move(moved,try pair())
+ try move(moved,try pair(),confirm:false)
  try save(b,a)
  precondition(privateClipboard.writeObjects(files.map{$0 as NSURL}))
  try paste()
@@ -64,7 +74,7 @@ func tests()throws{
  }
  reject{try paste()}
  try save(a,b)
- reject{try move(files,try pair())}
+ reject{try move(files,try pair(),confirm:false)}
  reject{_=try local("C:\\ProgramData\\Microsoft")}
  reject{_=try local("Z:\\Users\\..\\etc")}
  precondition(fm.fileExists(atPath:files[0].path))

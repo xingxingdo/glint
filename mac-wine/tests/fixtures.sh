@@ -37,3 +37,6 @@ with ZipFile(p/'Large.zip','w',ZIP_DEFLATED) as z:
 with ZipFile(p/'Paths.zip','w') as z:
     z.write('Samples/Landscape.png','../../NEVER_WRITE.png')
 PY
+mkdir PanelFixtures
+ffmpeg -v error -y -display_rotation:v:0 90 -i 'Samples/Đoạn phim 01.mp4' -f lavfi -i anullsrc=r=44100:cl=stereo -shortest -c:v copy -c:a aac PanelFixtures/Rotated.mp4
+ffmpeg -v error -y -f lavfi -i anullsrc=r=44100:cl=stereo -t 3 -c:a aac PanelFixtures/Silent.m4a

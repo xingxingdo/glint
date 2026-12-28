@@ -45,8 +45,19 @@ func local(_ raw:String)throws->URL {
  throw Issue("Hãy mở thư mục Mac từ Quick access hoặc dùng ⌘⇧G.")
 
 }
+var livePanes:URL?
+func activeSession()throws -> Saved.State.Session {
+ if let livePanes {
+  guard let data=try? Data(contentsOf:livePanes),
+        let session=try? JSONDecoder().decode(Saved.State.Session.self,from:data) else {
+   throw Issue("Glint chưa xác định được thư mục đang mở. Hãy chờ tải xong rồi thử lại.")
+  }
+  return session
+ }
+ return try JSONDecoder().decode(Saved.self,from:Data(contentsOf:stateFile)).state.session
+}
 func pair()throws-> [URL] {
- let s=try JSONDecoder().decode(Saved.self,from:Data(contentsOf:stateFile)).state.session
+ let s=try activeSession()
  guard s.dual,s.panes.count==2,(0...1).contains(s.activePane) else {throw Issue("Mở hai khung bằng ⌘⇧D trước.")}
  let p=try [s.panes[s.activePane].folder(),s.panes[1-s.activePane].folder()].map{$0.resolvingSymlinksInPath()}
  guard p[0].path != p[1].path else {throw Issue("Chọn hai thư mục khác nhau.")}
@@ -115,16 +126,18 @@ func validate(_ files:[URL],_ folders:[URL])throws {
   guard !fm.fileExists(atPath:destination.appendingPathComponent(f.lastPathComponent).path) else {throw Issue("Đã có tệp trùng tên — "+f.lastPathComponent)}
  }
 }
-func move(_ files:[URL],_ folders:[URL])throws {
+func move(_ files:[URL],_ folders:[URL],confirm:Bool=true)throws {
  try validate(files,folders)
  let transfer=try Transfer(files,folders[1])
- let prompt=NSAlert()
+ if confirm {
+  let prompt=NSAlert()
   prompt.messageText="Chuyển \(files.count) tệp đến \(folders[1].lastPathComponent)?"
   prompt.informativeText=folders[0].path+"\n→ "+folders[1].path+"\n\n"+files.prefix(8).map(\.lastPathComponent).joined(separator:"\n")+(files.count>8 ? "\n…":"")+"\n\nGlint không thể hoàn tác thao tác này."
   prompt.addButton(withTitle:"Chuyển")
   prompt.addButton(withTitle:"Hủy").keyEquivalent="\u{1b}"
   NSApp.activate(ignoringOtherApps:true)
   guard prompt.runModal() == .alertFirstButtonReturn else {return}
+ }
  guard try pair().map(\.path)==folders.map(\.path) else {throw Issue("Khung thư mục đã đổi. Hãy thử lại.")}
  try validate(files,folders)
  try transfer.confirm(files,folders[1])
@@ -161,7 +174,7 @@ func mappings()throws->[String:String]{
 }
 let macCommands:Set<String> = ["close-window","move-other","copy-files","paste-files","open-mac","reveal","folder-picker","show-folder","copy-path","go-home"]
 func currentFolder()throws->URL {
- let s=try JSONDecoder().decode(Saved.self,from:Data(contentsOf:stateFile)).state.session
+ let s=try activeSession()
  guard s.panes.indices.contains(s.activePane) else {throw Issue("Chưa có thư mục đang mở.")}
  return try s.panes[s.activePane].folder().resolvingSymlinksInPath()
 }
@@ -215,13 +228,16 @@ func windowRequest(_ action:String)throws{
  p.arguments=["start-original.sh","window",action]
  try p.run()
 }
-func execute(_ action:String)throws {
+func needsMovePrompt(_ shortcut:String) -> Bool {
+ shortcut.lowercased() != "cmd+m"
+}
+func execute(_ action:String,confirmMove:Bool=true)throws {
  switch action {
  case "close-window": try windowRequest("close")
  case "move-other":
   let folders=try pair()
   let files=try run(action)
-  try move(files,folders)
+  try move(files,folders,confirm:confirmMove)
  case "show-folder":
   NSWorkspace.shared.open(try currentFolder())
  case "go-home": try navigate(fm.homeDirectoryForCurrentUser)
@@ -289,7 +305,7 @@ class Controller:NSObject, NSApplicationDelegate {
  var wine:Process?
  var status:NSStatusItem!
  var hotkeys=[EventHotKeyRef]()
- var commands=[String]()
+ var commands=[(String,Bool)]()
  var map=[String:String]()
  var busy=false
  var timer:Timer?
@@ -310,7 +326,7 @@ class Controller:NSObject, NSApplicationDelegate {
    if let (code,mods,_)=try? shortcut(key,mac:true){
     var ref:EventHotKeyRef?
     let id=EventHotKeyID(signature:0x474c4e54,id:UInt32(commands.count))
-    if RegisterEventHotKey(code,mods,id,GetApplicationEventTarget(),0,&ref)==noErr,let ref {hotkeys.append(ref);commands.append(action)}
+    if RegisterEventHotKey(code,mods,id,GetApplicationEventTarget(),0,&ref)==noErr,let ref {hotkeys.append(ref);commands.append((action,needsMovePrompt(key)))}
    }
   }
   status.button?.title="Glint ⌘ · \(hotkeys.count)"
@@ -323,11 +339,11 @@ class Controller:NSObject, NSApplicationDelegate {
  @objc func quit(){clear();app.terminate(nil)}
  func press(_ i:Int){
   guard !busy,active(),commands.indices.contains(i) else {return}
-  let action=commands[i];busy=true; clear()
+  let (action,confirm)=commands[i];busy=true; clear()
   DispatchQueue.main.asyncAfter(deadline:.now()+0.12){[self] in
    defer{busy=false;sync()}
    guard active() else{return}
-   do{try execute(action)}catch{alert(error)}
+   do{try execute(action,confirmMove:confirm)}catch{alert(error)}
   }
  }
  func start(){
@@ -361,6 +377,7 @@ class Controller:NSObject, NSApplicationDelegate {
   do {
    let service = try MediaService()
    media = service
+   livePanes = service.root.appendingPathComponent("panes.json")
    service.attach(p)
    try p.run()
    service.preview.returnPID = p.processIdentifier

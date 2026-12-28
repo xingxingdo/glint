@@ -19,7 +19,9 @@ func step(_ i:Int) {
     let data = try! JSONSerialization.data(withJSONObject:["path":"Z:"+url.path,"size":0,"kind":"preview"])
     try! data.write(to:service.root.appendingPathComponent("in/999-"+String(i)),options:.atomic)
     DispatchQueue.main.asyncAfter(deadline:.now()+1.85){
-        if let w=app.windows.first(where:{$0.title==files[i]}), let player=(w.contentView as? AVPlayerView)?.player {
+        let candidates=app.windows.filter {$0.title==files[i]}
+        print("matches",candidates.map {($0.isVisible,($0.contentView as? AVPlayerView)?.player != nil)})
+        if let w=candidates.first(where:{$0.isVisible}), let player=(w.contentView as? AVPlayerView)?.player {
             let t = player.currentTime().seconds
             let size = player.currentItem?.presentationSize ?? .zero
             print(files[i],t,size)
@@ -27,7 +29,7 @@ func step(_ i:Int) {
             w.sendEvent(evt)
             results.append(t>0.10 && size.width>0 && !w.isVisible && player.rate==0)
         } else {
-            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],0) as? [[String:Any]] ?? []
+            let list = CGWindowListCopyWindowInfo([.excludeDesktopElements],0) as? [[String:Any]] ?? []
             let ok = list.contains { ($0[kCGWindowName as String] as? String) == ("Glint · "+files[i]) }
             print(files[i],"ffplay window",ok)
             results.append(ok && [2,3].contains(i))

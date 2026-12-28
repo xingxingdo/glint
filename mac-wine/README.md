@@ -1,4 +1,4 @@
-# Glint Mac 1.0.2 on Apple Silicon via Wine
+# Glint Mac 1.0.3 on Apple Silicon via Wine
 
 Local development setup for a modified Glint 1.0.0. The upstream GPUI window runs under Wine. The arm64 launcher handles Mac shortcuts, thumbnail generation and local movie playback. Binaries and user settings are excluded.
 
@@ -16,12 +16,12 @@ Use sibling work/ and outputs/ directories. Copy the files here into work/. Chec
 
 The Glint ⌘ menu edits and reloads Glint-Keys.json. Map Mac shortcuts using ctrl, cmd, alt, shift plus a letter, number or F1–F12 to a Glint shortcut using ctrl, shift or alt or the special action move-other. System-reserved keys may be unavailable. Only the main Glint process receives custom shortcuts. Compare is mapped to Ctrl+Shift+M. Cmd+Shift+G opens the native Mac folder picker. Cmd+C and Cmd+V support copying ordinary files via the Mac pasteboard, Cmd+O opens one file in the default Mac app, Cmd+Shift+R reveals items in Finder and Cmd+Shift+C copies POSIX paths. Cmd+Q requests a normal close. The Windows UI still displays the upstream shortcuts.
 
-Move requires two ordinary folders under Z: and regular files on the same volume. It reads the last saved pane pair and uses Glint's Copy to get the selected paths, replacing clipboard contents. Verify the destination shown before confirming. A move uses renamex_np with RENAME_EXCL per file and is outside Glint undo. A failure partway through a batch leaves earlier successful moves in place. An existing destination is never replaced.
+Move requires two ordinary folders under Z: and regular files on the same volume. Glint exports the active folders to a private per-launch file before delayed session persistence. The helper reads these folders before and after getting the selection via Glint’s Copy. Copy replaces clipboard contents. Cmd+M with move-other transfers immediately. Ctrl+M and remapped combinations still ask. Check the destination pane before pressing Cmd+M. A move uses renamex_np with RENAME_EXCL per file and is outside Glint undo. A failure partway through a batch leaves earlier successful moves in place. An existing destination is never replaced.
 
-Tests on M1 macOS 26.5 covered rendering, dual panes, moving two test files in both directions, collision handling, Ctrl+M and Cmd+M dialogs, cancellation and confirming Cmd+M. Rebuilding on a clean machine has not been verified. The Windows paste engine can return Not implemented, the command palette and shutdown can hang. Jump Lists, touch gestures and cloud sync support are incomplete. Do not use this build for critical files.
+Tests on M1 macOS 26.5 covered rendering, dual panes, moving two test files in both directions, collision handling, move confirmation, cancellation and the immediate Cmd+M shortcut. Rebuilding on a clean machine has not been verified. The Windows paste engine can return Not implemented, the command palette and shutdown can hang. Jump Lists, touch gestures and cloud sync support are incomplete. Do not use this build for critical files.
 
 
-The Mac profile hides the Windows drive list, uses Mac folder pins and removes the extra Wine caption obscuring the Glint toolbar. Windows-style controls and some Windows paths remain in the upstream UI. Windows automatic updates and native Windows preview handlers are off in this profile. Restart after changing the launcher. No runtime binaries or private state are included here.
+When the helper is active, the This Mac page uses macOS mounted volumes and folder paths. Hidden mounts, disk images detected by diskutil and Wine aliases are excluded. Named local Favorites are resolved through the legacy shared list API without mounting devices. If it returns nothing, standard Mac locations and Glint pins remain available. Extra places are refreshed at launch. The helper updates the volume manifest on mount, unmount and volume rename. No Finder preferences are written. The existing Glint setting for hiding the drive section still applies to the sidebar. Windows-style controls and some Windows paths remain in the upstream UI. Windows automatic updates and native Windows preview handlers are off in this profile. Restart after changing the launcher. No runtime binaries or private state are included here.
 
 To run the isolated file checks, generate a temporary test harness using `python3 checks.py`, build it using `swiftc checks.swift -o checks` and run `./checks` from the same directory in a Mac GUI session. This uses temporary folders and a private pasteboard, substituting for interactive confirmation. Test the full UI separately.
 
@@ -32,6 +32,8 @@ Install Homebrew FFmpeg with ffplay in /opt/homebrew/bin for the full movie path
 
 The launcher passes GLINT_MAC_MEDIA to its child. Requests are atomically renamed into a private per-session inbox. Replies contain little-endian width and height followed by top-down premultiplied BGRA. The Rust client validates sizes before converting to straight alpha. When the variable is absent Glint follows its upstream Windows path.
 
+Both preview placements use the same player. The arm64 helper reads play, pause, seek, mute, volume, rate and picture size from the per-player command file. One JPEG frame can wait at a time. AVPlayer controls audio, timing and decoding. For an unreadable video the helper can try a local temporary H.264/AAC conversion limited to 16 seconds of processing and 128 MiB of output. Switching files cancels that player. Damaged, unsupported and long conversions may require a separate player.
+
 Space on a local video opens a separate preview. AVKit handles compatible MP4 and MOV files. Space or Escape closes that window. For other formats ffplay uses Space to pause and Escape or Q to close. Online-only items, video inside archives and every possible codec are outside the test coverage.
 
 Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwebp and FFmpeg with libx264, libx265 and ffplay. Set GLINT_REPEATS=10 for 600 thumbnail requests. The tests exercise the Swift service with synthetic files in a temporary folder. They check response dimensions and repeatability, ZIP covers and badges, AVKit playback time and ffplay window appearance. Verify the complete app separately in an isolated Wine prefix using its Grid and Space action.
@@ -40,7 +42,7 @@ Run `bash mac-wine/tests/run.sh` on a Mac desktop with swiftc, python3, zip, cwe
 
 The compatibility DLL handles WM_NCHITTEST for normal resizable windows. Wine puts part of the original frame outside the visible Mac content. The expanded edge includes a narrower right strip for scrollbar access and leaves the title buttons usable. Maximize uses the current monitor work area. Double-click empty title bar space to toggle the window size. Rebuild with gesture.sh in the separate test runtime first. For a 96 DPI unmaximized test window run tests/window/check.sh from the runtime directory. Test pointer drags, scrolling, maximize and restore independently.
 
-### Glint Mac 1.0.2
+### Glint Mac 1.0.3
 
 For the optional wider grip, run the following once from the private Glint Mac runtime after setting up Wine. It affects only the left Option key in Glint-media.exe. Keep right Option available for typing. Check for an existing customization first.
 
