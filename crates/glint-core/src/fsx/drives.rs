@@ -70,6 +70,15 @@ pub async fn list_drives(late: impl Fn(Drive) + Clone + Send + 'static) -> Resul
     static ASKED: Asked = Asked::new();
 
     spawn_blocking(move || {
+        if let Some(root) = std::env::var_os("GLINT_MAC_MEDIA") {
+            // Never enumerate Wine aliases, even during a mount change or service failure.
+            type Record = (String, String, String, u64, u64);
+            let volumes: Vec<Record> = std::fs::read(Path::new(&root).join("volumes.json"))
+                .ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+            return volumes.into_iter().map(|(path, label, fs, total, free)| Drive {
+                path, label, fs, total, free, kind: DriveKind::Fixed,
+            }).collect();
+        }
         let letters: Vec<char> = DriveLetters::now().iter().collect();
         let mut list = ask_each(&letters, &ASKED, drive_info, &late);
         list.extend(wsl_distros());

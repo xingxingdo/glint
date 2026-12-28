@@ -93,6 +93,7 @@ pub use glint_core::fsx::{Drive, DriveKind};
 /// in the interface's language.
 #[must_use]
 pub fn drive_name(drive: &Drive) -> String {
+    if glint_core::mac_media::enabled() { return drive.label.clone(); }
     let label = match drive.kind {
         _ if !drive.label.is_empty() => drive.label.clone().into(),
         DriveKind::Fixed => crate::t!("Local Disk"),

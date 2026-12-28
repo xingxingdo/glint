@@ -7,6 +7,9 @@
 //!
 //! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
+#[path = "mac_engine.rs"]
+mod mac_engine;
+
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 use crate::unheard::{Unheard, unheard};
 use glint_model::errors::WithSources;
@@ -42,6 +45,9 @@ impl Engine for MfEngine {
 /// event ([`Event::Loaded`] or [`Event::Failed`]).
 #[must_use]
 pub fn open(path: &Path, kind: Kind) -> Opened {
+    if let Some(root) = std::env::var_os("GLINT_MAC_MEDIA") {
+        return mac_engine::open(root.into(), path.to_owned(), kind);
+    }
     let (remote, inbox) = media_engine::channel();
     let (events, heard) = async_channel::unbounded();
     let slot = Arc::new(Slot::default());

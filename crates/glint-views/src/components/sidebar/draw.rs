@@ -1178,6 +1178,7 @@ pub(super) struct Look {
 /// The tooltip builder for `title` and `detail`: the kit's tooltip with the detail on a second line.
 pub(super) fn tooltip_of(title: SharedString, detail: &str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let title = isolate(title);
+    let detail = glint_core::mac_media::display_path(detail);
     let text: SharedString = if detail.is_empty() {
         title
     } else {

@@ -465,7 +465,7 @@ impl SettingsView {
 
     /// The preview pane, and what it shows files with.
     pub(super) fn preview(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let rows = vec![
+        let mut rows = vec![
             Self::flag(
                 "preview-pane",
                 t!("Preview pane"),
@@ -500,6 +500,7 @@ impl SettingsView {
                 t,
             ),
         ];
+        if glint_core::mac_media::enabled() { rows.pop(); }
         widgets::section("preview", t!("Preview"), None, rows, t)
     }
 

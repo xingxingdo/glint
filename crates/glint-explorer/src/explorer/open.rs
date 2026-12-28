@@ -245,7 +245,8 @@ impl Explorer {
     /// address opens in the browser. The task resolves whether it opened.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_to(&mut self, text: &str, cx: &mut Context<Self>) -> Task<bool> {
-        let value = text.trim();
+        let native = glint_core::mac_media::input_path(text.trim());
+        let value = native.as_str();
         if value.is_empty() || value.eq_ignore_ascii_case("this pc") {
             return self.navigate_task(Location::Place(Place::ThisPc), NavOptions::default(), cx);
         }

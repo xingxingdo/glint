@@ -187,7 +187,7 @@ impl ThisPc {
             (known, explorer.drives().clone())
         };
         let old_known: Vec<FocusHandle> = self.known.iter().map(|k| k.focus.clone()).collect();
-        let known_tiles: Vec<KnownTile> = known
+        let mut known_tiles: Vec<KnownTile> = known
             .iter()
             .enumerate()
             .map(|(i, k)| KnownTile {
@@ -200,6 +200,14 @@ impl ThisPc {
                     .unwrap_or_else(|| cx.focus_handle().tab_stop(true)),
             })
             .collect();
+        if self.shows_folders && glint_core::mac_media::enabled() {
+            for (name, path) in glint_core::mac_media::places() {
+                let focus = old_known.get(known_tiles.len()).cloned().unwrap_or_else(|| cx.focus_handle().tab_stop(true));
+                known_tiles.push(KnownTile {
+                    id: KnownId::Home, name: name.clone().into(), path: Location::parse(path), focus,
+                });
+            }
+        }
         let old_drives: Vec<FocusHandle> = self.drives.iter().map(|d| d.focus.clone()).collect();
         let drive_tiles: Vec<DriveTile> = drives
             .iter()
@@ -215,7 +223,7 @@ impl ThisPc {
 
         self.known = known_tiles;
         self.drives = drive_tiles;
-        self.totals = model::totals(&drives);
+        self.totals = if glint_core::mac_media::enabled() { None } else { model::totals(&drives) };
         cx.notify();
     }
 
@@ -336,6 +344,7 @@ impl ThisPc {
 
     /// The instant search card, or nothing when there is nothing to offer or say.
     fn render_index_card(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if glint_core::mac_media::enabled() { return None; }
         let card = model::card(self.index.read(cx).info())?;
         let offer = card.words == model::Words::Offer;
         if offer && self.is_offer_closed(cx) {

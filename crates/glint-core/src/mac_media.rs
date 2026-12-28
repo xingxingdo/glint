@@ -21,7 +21,7 @@ pub fn preview(path: &Path) -> bool {
     let Some(root) = std::env::var_os("GLINT_MAC_MEDIA") else { return false };
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
     matches!(ext.as_str(), "mp4"|"mov"|"m4v"|"avi"|"mkv"|"webm"|"wmv"|"mpeg"|"mpg"|"ts"|"mts"|"m2ts"|"flv"|"3gp"|"ogv"|"vob"|"mxf")
-        && !crate::archive::maybe_inside(&path.to_string_lossy())
+        && !crate::archive::is_inside(&path.to_string_lossy())
         && send(Path::new(&root), "preview", path, 0).is_some()
 }
 
@@ -52,4 +52,43 @@ pub(crate) fn thumbnail(path: &Path, size: u32, lookup: bool) -> Option<Outcome>
     let image = pixels(&reply);
     let _ = fs::remove_file(reply);
     image.map(|pixels| Outcome::Found { pixels, ms: start.elapsed().as_secs_f32() * 1000.0 })
+}
+
+/// Only a launcher with a native service can supply Mac paths and volumes.
+pub fn enabled() -> bool {
+    static MAC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *MAC.get_or_init(|| std::env::var_os("GLINT_MAC_MEDIA").is_some())
+}
+
+/// Presentation only. Keep the original path for Glint's identity and filesystem operations.
+pub fn display_path(path: &str) -> String {
+    if enabled() {
+        if let Some(tail) = path.strip_prefix("Z:\\").or_else(|| path.strip_prefix("z:\\")) {
+            return format!("/{}", tail.replace('\\', "/"));
+        }
+        if path == "This PC" { return "This Mac".into(); }
+    }
+    path.to_owned()
+}
+
+/// Accept the path shown in the address bar, including home-relative paths.
+pub fn input_path(text: &str) -> String {
+    if enabled() {
+        if text.eq_ignore_ascii_case("This Mac") { return "This PC".into(); }
+        if text.starts_with('/') { return format!("Z:{}", text.replace('/', "\\")); }
+        if (text == "~" || text.starts_with("~/")) && let Ok(home) = std::env::var("GLINT_MAC_HOME") {
+            return format!("{home}{}", text[1..].replace('/', "\\"));
+        }
+    }
+    text.to_owned()
+}
+
+/// Extra shortcuts beyond the standard folders. The manifest belongs to this launch.
+pub fn places() -> &'static [(String, String)] {
+    static PLACES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    PLACES.get_or_init(|| {
+        std::env::var_os("GLINT_MAC_MEDIA")
+            .and_then(|root| fs::read(Path::new(&root).join("places.json")).ok())
+            .and_then(|data| serde_json::from_slice(&data).ok()).unwrap_or_default()
+    })
 }

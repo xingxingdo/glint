@@ -84,6 +84,13 @@ pub(crate) fn set_mirror(rtl: bool) {
 /// costs no allocation, except for an Arabic text that begins with a Latin word ([`model::from_its_side`]).
 #[must_use]
 pub fn translate(text: &'static str) -> SharedString {
+    if matches!(text, "This PC" | "Devices and drives" | "Videos") && std::env::var_os("GLINT_MAC_MEDIA").is_some() {
+        return SharedString::new_static(match text {
+            "This PC" => "This Mac",
+            "Devices and drives" => "Locations",
+            _ => "Movies",
+        });
+    }
     match model::t(language(), text, &[]) {
         Cow::Borrowed(text) => SharedString::new_static(text),
         Cow::Owned(text) => text.into(),

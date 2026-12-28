@@ -540,6 +540,7 @@ impl PlayerView {
         self.pause_state();
         self.retire_frame();
         let trouble = match error {
+            PlayError::Thread(_) if glint_core::mac_media::enabled() => Trouble::new("macOS could not decode this file. Try opening it with another player."),
             PlayError::Thread(_)
             | PlayError::Engine(
                 EngineError::ResourceLost

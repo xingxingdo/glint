@@ -166,6 +166,7 @@ impl Emblem {
 /// Extracts the uppercase ASCII drive letter (`A`–`Z`) from a Windows drive path such as `C:\` or `D:`.
 #[must_use]
 pub fn drive_letter(path: &str) -> Option<char> {
+    if std::env::var_os("GLINT_MAC_MEDIA").is_some() { return None; }
     let mut chars = path.chars();
     let letter = chars.next()?;
     (letter.is_ascii_alphabetic() && chars.next() == Some(':')).then(|| letter.to_ascii_uppercase())

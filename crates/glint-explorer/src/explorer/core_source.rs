@@ -871,6 +871,17 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
 /// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account, those that
 /// exist, without a trailing separator.
 fn known_folders() -> Vec<KnownFolder> {
+    if glint_core::mac_media::enabled() {
+        let Some(home) = std::env::var_os("GLINT_MAC_HOME") else { return Vec::new() };
+        return [(KnownId::Home, ""), (KnownId::Desktop, "Desktop"), (KnownId::Documents, "Documents"),
+                (KnownId::Downloads, "Downloads"), (KnownId::Pictures, "Pictures"),
+                (KnownId::Music, "Music"), (KnownId::Videos, "Movies")]
+            .into_iter().filter_map(|(id, name)| {
+                let path = Path::new(&home).join(name);
+                if !path.is_dir() { return None; }
+                known_folder(id, &path)
+            }).collect();
+    }
     use glint_win::shell::KnownFolder as Windows;
     let wanted = [
         (KnownId::Home, Windows::Profile),

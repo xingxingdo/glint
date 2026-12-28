@@ -568,6 +568,9 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
         push_offer(&mut rows, i, offer);
     }
     for section in SidebarSection::in_order(i.order) {
+        if glint_core::mac_media::enabled() && matches!(section, SidebarSection::Linux | SidebarSection::Network) {
+            continue;
+        }
         if !i.shows(&SidebarPart::Section(section)) {
             continue;
         }
@@ -589,7 +592,7 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
         *first = true;
     }
     // The way to add a connection (a Windows share, in Network) is always the last row. Glint's own window keeps them.
-    if i.offer.is_none() && i.shows(&SidebarPart::AddConnection) {
+    if !glint_core::mac_media::enabled() && i.offer.is_none() && i.shows(&SidebarPart::AddConnection) {
         rows.push(Row::AddConnection);
     }
     rows
@@ -624,11 +627,13 @@ pub(super) fn build_edit_rows(i: &Inputs) -> Vec<Row> {
         rows.push(Row::Edit(Edit { row, part, shown }));
     }
     if i.offer.is_none() {
-        rows.push(Row::Edit(Edit {
+        if !glint_core::mac_media::enabled() {
+            rows.push(Row::Edit(Edit {
             row: Box::new(Row::AddConnection),
             part: Some(SidebarPart::AddConnection),
             shown: i.shows(&SidebarPart::AddConnection),
         }));
+        }
         for foot in SidebarFoot::in_order(i.foot_order) {
             let part = SidebarPart::Foot(foot);
             rows.push(Row::Edit(Edit {
@@ -739,7 +744,8 @@ fn offered(i: &Inputs, folder: &Location) -> Place {
 /// opens its folders as a drive does.
 fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     let (recent, gallery) = (i.shows(&SidebarPart::Recent), i.shows(&SidebarPart::Gallery));
-    let known = i.known.iter().filter(|k| i.shows(&SidebarPart::Known(k.id)));
+    let known = i.known.iter().filter(|k| i.shows(&SidebarPart::Known(k.id))
+        && !(glint_core::mac_media::enabled() && i.pinned.iter().any(|pin| Location::from_path(&k.path).same(pin))));
     let known: Vec<(&KnownFolder, Location)> = known.map(|k| (k, Location::from_path(&k.path))).collect();
     // A pinned one that is a known folder there is there once.
     let mut pins = i.pins_of(SidebarSection::QuickAccess);
@@ -921,6 +927,7 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
     for d in i.drives_of(SidebarSection::ThisPc) {
         push_drive(rows, i, d);
     }
+    if glint_core::mac_media::enabled() { return; }
     for cloud in i.clouds {
         push_cloud(rows, i, cloud);
     }

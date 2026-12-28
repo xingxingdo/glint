@@ -356,7 +356,7 @@ fn group_data(explorer: &Explorer, lead: TabId, set: &TabSet, cx: &App) -> TabDa
     let tabs = set.laid.panes();
     let paths = tabs.iter().filter_map(|&tab| explorer.tab(tab));
     let paths: Vec<String> = paths
-        .map(|tab| isolate(tab.location.text().into_owned()).to_string())
+        .map(|tab| isolate(glint_core::mac_media::display_path(&tab.location.text())).to_string())
         .collect();
     TabData {
         id: lead,
@@ -400,7 +400,7 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
             i18n::join(&[name.as_str(), about.as_ref()], i18n::Separator::Dot)
         }
         // The tooltip shows a folder's path as text.
-        _ => location.text().into_owned(),
+        _ => glint_core::mac_media::display_path(&location.text()),
     };
     let tooltip = match query {
         Some(query) => t!("Search results for “{query}” in {place}", query = query, place = place).to_string(),

@@ -14,12 +14,12 @@ impl AddressBar {
     /// page by the text that leads to it.
     fn typed_path(location: &Location) -> String {
         match location {
-            Location::Place(Place::ThisPc) => "This PC".to_string(),
+            Location::Place(Place::ThisPc) => glint_core::mac_media::display_path("This PC"),
             Location::Place(Place::RecycleBin) => "Recycle Bin".to_string(),
             Location::Place(Place::Recent) => "Recent".to_string(),
             Location::Place(Place::Gallery) => "Gallery".to_string(),
             Location::Place(Place::Plugin(_)) | Location::Disk(_) | Location::Archive { .. } => {
-                location.text().into_owned()
+                glint_core::mac_media::display_path(&location.text())
             }
         }
     }
