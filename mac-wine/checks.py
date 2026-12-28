@@ -1,0 +1,60 @@
+from pathlib import Path
+s=Path("main.swift").read_text().split("let app=NSApplication.shared")[0]
+s=s.replace('let work=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Glint Mac")','let work=URL(fileURLWithPath:fm.currentDirectoryPath).appendingPathComponent(UUID().uuidString)')
+s=s[:s.index(' let prompt=NSAlert()')]+s[s.index(' guard try pair().map'):]
+s=s[:s.index(' let alert=NSAlert()')]+s[s.index(' guard try currentFolder().path'):]
+s=s.replace('NSPasteboard.general','privateClipboard')
+s=s.replace('let fm = FileManager.default','let privateClipboard=NSPasteboard.withUniqueName()\nlet fm = FileManager.default')
+s+=r'''
+func tests()throws{
+ try fm.createDirectory(at:stateFile.deletingLastPathComponent(),withIntermediateDirectories:true)
+ defer {try? fm.removeItem(at:work); privateClipboard.releaseGlobally()}
+ let a=work.appendingPathComponent("Alpha"),b=work.appendingPathComponent("Beta")
+ for dir in [a,b]{try fm.createDirectory(at:dir,withIntermediateDirectories:true)}
+ func save(_ src:URL,_ dst:URL,_ dual:Bool=true)throws{
+ let panes=[src,dst].map{["paths":["<drive>"+$0.path.replacingOccurrences(of:"/",with:"\\")],"active":0] as [String:Any]}
+ let state=["state":["session":["activePane":0,"dual":dual,"panes":panes]]]
+ try JSONSerialization.data(withJSONObject:state).write(to:stateFile)
+ }
+ func reject(_ block:()throws->Void){do{try block();fatalError("expected refusal")}catch{}}
+ let files=["Hoá đơn 01.txt","サンプル.txt","a.b.c"].map{a.appendingPathComponent($0)}
+ for (i,f) in files.enumerated(){try Data([UInt8(i),42]).write(to:f)}
+ try save(a,b,false)
+ reject{_=try pair()}
+ try save(a,a)
+ reject{_=try pair()}
+ try save(a,b)
+ reject{try validate([a], [a,b])}
+ reject{try validate(files,[b,a])}
+ let link=a.appendingPathComponent("shortcut")
+ try fm.createSymbolicLink(at:link,withDestinationURL:files[0])
+ reject{try validate([link],[a,b])}
+ try move(files,try pair())
+ try save(b,a)
+ let moved=files.map{b.appendingPathComponent($0.lastPathComponent)}
+ try move(moved,try pair())
+ try save(b,a)
+ precondition(privateClipboard.writeObjects(files.map{$0 as NSURL}))
+ try paste()
+ for (i,f) in moved.enumerated() {
+ let d=try Data(contentsOf:f), d2=try Data(contentsOf:files[i])
+ precondition(d==Data([UInt8(i),42]) && d2==d)
+ }
+ reject{try paste()}
+ try save(a,b)
+ reject{try move(files,try pair())}
+ reject{_=try local("C:\\ProgramData\\Microsoft")}
+ reject{_=try local("Z:\\Users\\..\\etc")}
+ precondition(fm.fileExists(atPath:files[0].path))
+ let mac=try local("<home>\\Videos\\Demo.mov")
+ precondition(mac.path==fm.homeDirectoryForCurrentUser.appendingPathComponent("Movies/Demo.mov").path)
+ try fm.copyItem(at:URL(fileURLWithPath:"Glint-Keys.json"),to:config)
+ let map=try mappings()
+ precondition(map["cmd+m"]=="move-other" && map["ctrl+m"]=="move-other")
+ try Data(#"{"cmd+shift+m":"move-other","shift+cmd+m":"ctrl+a"}"#.utf8).write(to:config)
+ reject{_=try mappings()}
+ print("PASS: two-way moves, private pasteboard copy, exact bytes, Unicode, no overwrite, single pane, same pane, symlinks, folder/type and path guards, Movies, shortcut collisions.")
+}
+do {try tests()}catch{print(error);exit(1)}
+'''
+Path('checks.swift').write_text(s)

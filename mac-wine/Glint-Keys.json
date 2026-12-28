@@ -1,0 +1,20 @@
+{
+  "cmd+m": "move-other",
+  "ctrl+m": "move-other",
+  "ctrl+shift+m": "ctrl+m",
+  "cmd+shift+d": "ctrl+shift+d",
+  "cmd+a": "ctrl+a",
+  "cmd+f": "ctrl+f",
+  "cmd+t": "ctrl+t",
+  "cmd+w": "ctrl+w",
+  "cmd+l": "ctrl+l",
+  "cmd+r": "f5",
+  "cmd+c": "copy-files",
+  "cmd+v": "paste-files",
+  "cmd+o": "open-mac",
+  "cmd+shift+g": "folder-picker",
+  "cmd+shift+h": "go-home",
+  "cmd+shift+r": "reveal",
+  "cmd+shift+c": "copy-path",
+  "cmd+q": "close-window"
+}
