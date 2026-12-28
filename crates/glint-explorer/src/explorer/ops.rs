@@ -223,7 +223,7 @@ pub(super) async fn run_op(
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
         return Ok(Some(Performed::default()));
     };
-    if prefs.copy_queue
+    if !glint_core::mac_media::enabled() && prefs.copy_queue
         && let Some((kind, sources, dest)) = for_queue(&op)
         // What came out of an archive goes once this returns, and the queue would still be at it.
         && !sources.iter().any(|path| source.is_staged(path))

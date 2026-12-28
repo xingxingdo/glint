@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 /// the whole search (four threads share them), and the ledger as it was when the search began.
 pub(super) struct MarkedBy {
     wanted: Wanted,
+    mac: Mutex<HashMap<OsString, Arc<OnceLock<HashMap<String, Marks>>>>> ,
     folders: Mutex<HashMap<OsString, Arc<OnceLock<Option<Beside>>>>>,
     /// By path as `path_key` makes it.
     ledger: HashMap<String, Line>,
@@ -39,6 +40,7 @@ impl MarkedBy {
         MarkedBy {
             wanted,
             folders: Mutex::new(HashMap::new()),
+            mac: Mutex::new(HashMap::new()),
             ledger,
             #[cfg(test)]
             sidecar_reads: AtomicUsize::new(0),
@@ -65,6 +67,20 @@ impl MarkedBy {
 
     /// An item's marks, from the first home that has any (as `marks::read` does).
     fn marks(&self, path: &str) -> Marks {
+        if crate::mac_media::enabled() {
+            let item = Path::new(path);
+            let Some(parent) = item.parent() else { return Marks::default() };
+            let cell = self.mac.lock().unwrap_or_else(PoisonError::into_inner)
+                .entry(parent.as_os_str().to_owned()).or_default().clone();
+            let rows = cell.get_or_init(|| {
+                let files: Vec<_> = std::fs::read_dir(parent).into_iter().flatten().flatten()
+                    .map(|e| e.path().to_string_lossy().into_owned()).collect();
+                let marks = crate::marks::read_many(&files);
+                files.into_iter().zip(marks).filter(|(_, m)| !m.is_empty())
+                    .map(|(p, m)| (path_key(&p), m)).collect()
+            });
+            return rows.get(&path_key(path)).cloned().unwrap_or_default();
+        }
         if let Some(marks) = crate::marks::streams::read(Path::new(path)) {
             return tidy(&marks);
         }

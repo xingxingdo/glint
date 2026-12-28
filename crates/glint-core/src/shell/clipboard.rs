@@ -115,6 +115,12 @@ pub fn clipboard_paths() -> Result<Vec<String>, Error> {
 ///
 /// When the clipboard stays busy or can't be written.
 pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, mode: ClipboardMode) -> Result<(), Error> {
+    if crate::mac_media::enabled() {
+        return spawn_blocking(move || {
+            crate::mac_ops::request(serde_json::json!({"op":"clip-set","paths":paths,"cut":mode == ClipboardMode::Cut}))
+                .map(|_| ()).map_err(crate::mac_ops::failure)
+        }).await?;
+    }
     on_main_clipboard(&window, move || imp::set_clipboard_files(&paths, mode)).await
 }
 
@@ -139,6 +145,9 @@ pub async fn clipboard_set_picture(path: PathBuf) -> Result<(), Error> {
 ///
 /// When the clipboard stays busy or can't be read.
 pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
+    if crate::mac_media::enabled() {
+        return spawn_blocking(crate::mac_ops::clipboard).await?;
+    }
     on_main_clipboard(&window, imp::clipboard_files).await
 }
 
@@ -326,6 +335,14 @@ pub(super) fn bitmap_of(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
 /// When the clipboard stays busy.
 pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, Error> {
     use glint_model::aware::Clip;
+    if crate::mac_media::enabled() {
+        if let Some(ClipboardFiles { paths, mode }) = spawn_blocking(crate::mac_ops::clipboard).await?? {
+            let from = paths[0].parent().filter(|p| paths.iter().all(|s| s.parent() == Some(*p)))
+                .map(|p| crate::mac_media::display_path(&p.to_string_lossy()));
+            let names = paths.iter().take(5).filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
+            return Ok(Clip::Files { count: paths.len(), mode, from, names });
+        }
+    }
     Ok(match on_main_clipboard(&window, imp::clipboard_kind).await? {
         Clip::Path(path) => fsx::peek_path(path).await.map_or(Clip::Text(None), Clip::Path),
         kind => kind,
@@ -338,5 +355,9 @@ pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, 
 ///
 /// When the clipboard stays busy or can't be emptied.
 pub async fn clipboard_clear(window: Window) -> Result<(), Error> {
+    if crate::mac_media::enabled() {
+        return spawn_blocking(|| crate::mac_ops::request(serde_json::json!({"op":"clip-clear"}))
+            .map(|_| ()).map_err(crate::mac_ops::failure)).await?;
+    }
     on_main_clipboard(&window, imp::clear_clipboard).await
 }

@@ -15,7 +15,7 @@ use glint_model::marks::{Change, Label, Marks, clip_marks, clip_text, label_of, 
 use glint_model::paths::{base_name, into_text};
 
 /// The active tab's selection, in the order the rows show it, as text: marks are kept by the path as text.
-fn selection(cx: &App) -> Vec<String> {
+pub(crate) fn selection(cx: &App) -> Vec<String> {
     explorer::try_explorer(cx)
         .map(|explorer| explorer.read(cx).selected_paths().into_iter().map(into_text).collect())
         .unwrap_or_default()

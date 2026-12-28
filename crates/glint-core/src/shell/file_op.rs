@@ -266,6 +266,9 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
         }
         let _freed = crate::host::previews::release(&leaving);
         let _unwatched = crate::watch::let_go_below(&leaving);
+        if crate::mac_media::enabled() {
+            return crate::mac_ops::perform(op);
+        }
         match op {
             FileOp::Delete {
                 paths,

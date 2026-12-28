@@ -166,6 +166,15 @@ impl Workspace {
     pub(super) fn file_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root
             // File operations, on the active tab's selection.
+            .on_action(cx.listener(|_, _: &actions::CopyAcross, _, cx| {
+                Self::explorer(cx, |e, cx| e.copy_to_other_pane(crate::explorer::JobKind::Copy, None, cx).detach());
+            }))
+            .on_action(cx.listener(|_, _: &actions::MoveAcross, _, cx| {
+                Self::explorer(cx, |e, cx| e.copy_to_other_pane(crate::explorer::JobKind::Move, None, cx).detach());
+            }))
+            .on_action(cx.listener(|_, _: &actions::MacSelection, _, cx| {
+                glint_core::mac_ops::selection(Self::selection(cx));
+            }))
             .on_action(cx.listener(|_, _: &actions::Copy, _, cx| {
                 let paths = Self::selection(cx);
                 Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, ClipboardMode::Copy, cx).detach());

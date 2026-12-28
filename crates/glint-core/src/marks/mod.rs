@@ -245,12 +245,83 @@ fn read_each<T: Send>(paths: &[String], w: &World<'_>, of: impl Fn(Found) -> T +
 /// Each path's marks, to show: a `.glint-marks` that can't be read is passed over. What a change starts from is
 /// read with [`read_known`].
 fn read_all(paths: &[String], w: &World<'_>) -> Vec<Marks> {
+    if crate::mac_media::enabled() {
+        return read_known(paths, w).into_iter().map(Result::unwrap_or_default).collect();
+    }
     read_each(paths, w, |found| found.marks)
 }
 
 /// Each path's marks, or why they aren't known: the `.glint-marks` that may hold them can't be read.
 fn read_known(paths: &[String], w: &World<'_>) -> Vec<Result<Marks, NotMarked>> {
+    if crate::mac_media::enabled() {
+        let mut result = Vec::with_capacity(paths.len());
+        for group in paths.chunks(1024) {
+            let reply = crate::mac_ops::request(serde_json::json!({"op":"marks-read","paths":group,"labels":labels()}));
+            let sidecars = Sidecars::default();
+            for (i, path) in group.iter().enumerate() {
+                let item = match &reply {
+                    Err(e) => Err(mac_error(e.clone())),
+                    Ok(rows) => match rows.get(i) {
+                        Some(v) if v.is_null() => find(path, w, &sidecars).known(),
+                        Some(v) if v.is_string() => Err(mac_error(v.as_str().unwrap_or_default().into())),
+                        Some(v) => serde_json::from_value(v.clone()).map_err(|e| mac_error(e.to_string())),
+                        None => Err(mac_error("Incomplete metadata".into())),
+                    },
+                };
+                result.push(item);
+            }
+        }
+        return result;
+    }
     read_each(paths, w, Found::known)
+}
+
+fn mac_error(message: String) -> NotMarked {
+    NotMarked::Streams { kind: std::io::ErrorKind::Other, message }
+}
+
+fn change_mac(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> Vec<Outcome> {
+    let mut out = Vec::with_capacity(items.len());
+    for group in items.chunks(256) {
+        let paths: Vec<_> = group.iter().map(|(p, _)| p.clone()).collect();
+        let mut writes = Vec::new();
+        let mut indices = Vec::new();
+        for ((path, change), known) in group.iter().zip(read_known(&paths, w)) {
+            let before = match known {
+                Ok(m) => m,
+                Err(e) => {
+                    out.push(Outcome { path: path.clone(), before: Marks::default(), after: Err(e) });
+                    continue;
+                }
+            };
+            let base = match change {
+                Change::Label(_) | Change::Paste(_) => settled(labels, &before),
+                _ => before.clone(),
+            };
+            let after = settled(labels, &change.apply(&base));
+            let result = if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
+                Err(NotMarked::TooManyTags)
+            } else if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
+                Err(NotMarked::LongComment)
+            } else {
+                indices.push(out.len());
+                writes.push(serde_json::json!({"path":path, "before":before, "after":after}));
+                Ok((after, Home::Stream))
+            };
+            out.push(Outcome { path: path.clone(), before, after: result });
+        }
+        if writes.is_empty() { continue; }
+        let response = crate::mac_ops::request(serde_json::json!({"op":"marks-write","items":writes,"labels":labels}));
+        for (i, index) in indices.into_iter().enumerate() {
+            let message = match &response {
+                Ok(rows) if rows.get(i).is_some_and(serde_json::Value::is_null) => continue,
+                Ok(rows) => rows[i].as_str().unwrap_or("Missing metadata result").to_string(),
+                Err(e) => e.clone(),
+            };
+            out[index].after = Err(mac_error(message));
+        }
+    }
+    out
 }
 
 /// Where an item's marks would go: its streams when its volume has them, else beside it, else the ledger.
@@ -494,6 +565,7 @@ fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize]
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
 /// make it the label again; the others start from what the file has (taking a tag off takes that color tag off).
 fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> Vec<Outcome> {
+    if crate::mac_media::enabled() { return change_mac(items, w, labels); }
     let mut batch = Batch::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());
     for (path, change) in items {
@@ -558,6 +630,7 @@ pub fn set_many(items: Vec<(String, Change)>) -> Vec<Outcome> {
 /// An item's marks: its streams', else its line beside it, else the ledger's. None known is no marks.
 #[must_use]
 pub fn read(path: &str) -> Marks {
+    if crate::mac_media::enabled() { return read_many(&[path.to_owned()]).pop().unwrap_or_default(); }
     real(|w| find(path, w, &Sidecars::default()).marks)
 }
 

@@ -72,6 +72,7 @@ pub mod themes;
 mod threads;
 pub mod thumbs;
 pub mod mac_media;
+pub mod mac_ops;
 pub mod time_machine;
 pub mod timeline;
 pub mod told;

@@ -1045,9 +1045,22 @@ impl Sidebar {
             .cursor_pointer()
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if glint_core::mac_media::enabled() && !window.modifiers().shift
+                    && let Some(Row::Label(label)) = this.rows.get(ix)
+                {
+                    let paths = crate::marking::selection(cx);
+                    if !paths.is_empty() {
+                        crate::marking::set_label(paths, Some(label.name.to_string()), window, cx);
+                        return;
+                    }
+                }
+                this.click(ix, window, cx);
+            }))
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
-            .tooltip(tooltip_of(label.name.clone().into(), &how_many))
+            .tooltip(tooltip_of(label.name.clone().into(), &if glint_core::mac_media::enabled() {
+                "Click to toggle on selection · Shift-click to search".into()
+            } else { how_many }))
             .child(div().size(space(3.)).rounded_full().bg(theme::label_tone(label.color)));
         Self::hop(dot, ix, label.name.clone(), cx).into_any_element()
     }
