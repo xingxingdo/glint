@@ -1266,6 +1266,9 @@ impl Render for TabStrip {
 
 /// The key an action has, as menus word it ("Ctrl+W"), for a row that does the same.
 fn key_of(action: &dyn Action) -> Option<SharedString> {
+    if glint_core::mac_media::enabled() && action.partial_eq(&crate::actions::CloseTab) {
+        return std::env::var("GLINT_MAC_CLOSE_TAB").ok().filter(|s| !s.is_empty()).map(Into::into);
+    }
     crate::actions::BINDINGS
         .iter()
         .find(|binding| action.partial_eq(&*(binding.action)()))

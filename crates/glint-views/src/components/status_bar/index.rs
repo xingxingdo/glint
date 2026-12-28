@@ -67,7 +67,7 @@ impl Index {
     /// that.
     #[must_use]
     pub fn can_turn_on(&self) -> bool {
-        glint_core::index::can_change() && matches!(self.state, IndexState::Off | IndexState::Stopped)
+        !glint_core::mac_media::enabled() && glint_core::index::can_change() && matches!(self.state, IndexState::Off | IndexState::Stopped)
     }
 
     /// The first drive being read, if one is.

@@ -230,18 +230,26 @@ impl PlayerView {
         let to_the_edge = self.fills_the_box();
         let beside = (to_the_edge && self.frame.is_some()).then(black);
         let stage = if let Some(frame) = self.frame.clone() {
-            // One image pixel to one device pixel: the engine made it the size it is drawn at.
-            let (w, h) = (
-                px(nearest_f32(frame.width) / scale),
-                px(nearest_f32(frame.height) / scale),
-            );
-            div()
-                .flex_none()
-                .overflow_hidden()
-                .when(!to_the_edge, |stage| stage.rounded(theme::size::RADIUS_SM))
-                .bg(black())
-                .child(img(frame.image).object_fit(ObjectFit::Fill).w(w).h(h))
-                .into_any_element()
+            if glint_core::mac_media::enabled() {
+                // A paused poster can outlive a resize and arrives before the
+                // first layout measurement. Fit both axes on every layout pass.
+                div().size_full().relative().overflow_hidden().bg(black())
+                    .child(img(frame.image).object_fit(ObjectFit::Contain).absolute().size_full())
+                    .into_any_element()
+            } else {
+                // One image pixel to one device pixel: the engine made it the size it is drawn at.
+                let (w, h) = (
+                    px(nearest_f32(frame.width) / scale),
+                    px(nearest_f32(frame.height) / scale),
+                );
+                div()
+                    .flex_none()
+                    .overflow_hidden()
+                    .when(!to_the_edge, |stage| stage.rounded(theme::size::RADIUS_SM))
+                    .bg(black())
+                    .child(img(frame.image).object_fit(ObjectFit::Fill).w(w).h(h))
+                    .into_any_element()
+            }
         } else if self.loaded && !self.facts.has_video {
             // A "video" with no picture in it: its kind's icon.
             picture_of(&self.entry, px(88.), cx).into_any_element()
