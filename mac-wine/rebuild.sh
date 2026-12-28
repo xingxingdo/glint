@@ -10,7 +10,7 @@ done
 source fonts.sh
 source gesture.sh
 source clip.sh
+source lc.sh
 test -d glint-prefix/drive_c/windows/system32
 cp original/directmanipulation.dll glint-prefix/drive_c/windows/system32/
-if [ ! -e ../outputs/Glint-Keys.json ]; then cp Glint-Keys.json ../outputs/; fi
 bash bundle.sh

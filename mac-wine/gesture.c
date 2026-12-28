@@ -12,7 +12,16 @@ unsupported,unsupported,unsupported,unsupported,unsupported,unsupported,ok,ok,ok
 static Ptr view=view_methods;
 static Ptr update_methods[]={BASE,unsupported,unsupported,ok};
 static Ptr update=update_methods;
-static int createView(Ptr self, Ptr frame, Ptr window, Ptr iid, Ptr *out) { *out=&view; return 0; }
+__declspec(dllimport) long GetWindowLongW(Ptr,int);
+__declspec(dllimport) long SetWindowLongW(Ptr,int,long);
+__declspec(dllimport) int SetWindowPos(Ptr,Ptr,int,int,int,int,unsigned);
+static int createView(Ptr self, Ptr frame, Ptr window, Ptr iid, Ptr *out) {
+ long style=GetWindowLongW(window,-16);
+ if ((style & 0xc00000)==0xc00000) {
+   SetWindowLongW(window,-16,style & ~0xc00000);
+   SetWindowPos(window,0,0,0,0,0,0x37);
+ }
+ *out=&view; return 0; }
 static int getUpdate(Ptr self, Ptr iid, Ptr *out) { *out=&update; return 0; }
 static Ptr manager_methods[]={BASE,ok,ok,unsupported,unsupported,getUpdate,createView,unsupported};
 static Ptr manager=manager_methods;
