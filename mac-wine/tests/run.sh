@@ -5,6 +5,11 @@ src="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 cd "$tmp"
 trap 'rm -rf "$tmp"' EXIT
+python3 "$src/tests/shortcuts.py"
+cp "$src"/{Glint-Keys.json,main.swift,checks.py} .
+python3 checks.py
+swiftc -module-cache-path "$tmp/cache" checks.swift -o checks
+./checks
 bash "$src/tests/fixtures.sh"
 for part in thumb player panel; do
   swiftc -D GLINT_BACKGROUND_CHECK -module-cache-path "$tmp/cache" "$src/tests/$part/main.swift" "$src/Media.swift" "$src/MacOperations.swift" "$src/MacDrag.swift" \

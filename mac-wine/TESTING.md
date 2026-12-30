@@ -1,3 +1,32 @@
+# Glint Mac 1.0.6 validation
+
+Apple M1, macOS, Wine and a separate profile with disposable files. The production launcher uses the installed runtime. The test launcher used an isolated pasteboard, restricted file operations and recorded shortcut dispatch. The [core build](https://github.com/xingxingdo/glint/actions/runs/52714669837) is from `ac3e025`. SHA-256 of the core is `144a62a47ba0f166bb38f2bc75e61876cce4ea2a1e02037675d4bb143fae2780`.
+
+## What was checked
+
+| Check | Result |
+|---|---|
+| Shortcut definitions | All 35 default destinations were matched against native commands or the GPUI bindings. Checked all letters, digits and F1–F12 against independent codes |
+| T and Y | Replaced the positional lookup with Carbon constants. Cmd+Option+T opened the text tag editor on two items |
+| Case-only rename | Report.TXT → report.txt → Report.TXT succeeded on the test volume. A rename over a different file was rejected |
+| Tags | Verified color data through macOS metadata, all seven colors, removal and preservation of other tag data |
+| Clipboard and files | Checked cut state, clipboard replacement, copying a folder, undoable move validation, collision and recursion checks, Trash and restore using disposable data |
+| Media | 600 thumbnail requests including image, archive and video fixtures. MP4, MOV, MKV, AVI and M4A playback fixtures completed |
+| Window edges | 452 hit tests passed on the compatibility layer |
+
+The F7 baseline on 1.0.5 grouped two selected files into a new folder. F7 was kept as the original group-selection command. Cmd+Shift+N creates an empty folder. The same Swift shortcut changes were tested with the earlier core for cross-pane copy, undo and redo, F6 and paste. Test runs that lost foreground focus or showed Quick Look were excluded from list commands.
+
+Run `GLINT_TEST_TRASH=1 GLINT_REPEATS=10 bash mac-wine/tests/run.sh` from a checkout on macOS. UI checks are separate. A binding check does not exercise every physical keyboard, third-party service or customized shortcut. Windows-only integrations, remote storage, cloud placeholders and a clean install on another computer were not validated.
+
+## Final build checks
+
+The final Mac session opened the two file panes. The Windows update banner was absent, and the empty pane displayed the Mac-specific drag and paste hint. The launcher and shipped core are checked separately, using the same core binary for the packaged runtime and QA. The launcher is ad hoc signed.
+
+The final automated suite exited successfully. A separate simulation captured key-down and key-up events for Ctrl+T, Y, Z and Ctrl+Shift+F8 through F10. It exercised the missing-permission, different-dialog and lost-focus cases without posting keys to other applications. The direct path requires existing event-posting access and a readable Glint window title. Otherwise the Wine helper is used. Live tests of Cmd+M and Cmd+T on the last build were inconclusive because focus changed or the machine was busy. The focus guard refused the move and both source files were preserved. The core move and undo had worked when invoked directly. Physical shortcut handling through the final launcher still needs confirmation in an uninterrupted session.
+
+## Previous release
+
+
 # Glint Mac 1.0.5 validation
 
 Tested on an Apple M1 using the [mac-media build](https://github.com/xingxingdo/glint/actions/runs/52675521069) from `acfd777`. SHA-256 of the tested core is `2f014b19189ecaacbae563589a71210c11a262cbd81d3a782f622d75cc06e619`. The Swift test launcher pointed at an isolated Wine prefix and exposed its temporary session path to the test harness. The production launcher uses Application Support.

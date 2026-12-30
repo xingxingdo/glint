@@ -1,14 +1,14 @@
-# Glint Mac 1.0.5 · Apple Silicon
+# Glint Mac 1.0.6 · Apple Silicon
 
-This is an experimental component package for the original Glint GPUI interface. The launcher runs on ARM64. The modified x64 core runs through Wine and Rosetta. The bundle is ad hoc signed and has no Apple notarization. For an existing 1.0.4 installation use the update section below.
+This is an experimental component package for the original Glint GPUI interface. The launcher runs on ARM64. The modified x64 core runs through Wine and Rosetta. The bundle is ad hoc signed and has no Apple notarization. For an existing 1.0.4 or 1.0.5 installation use the update section below.
 
 [Hướng dẫn sử dụng bằng tiếng Việt](HUONG-DAN.md) · [Test coverage](TESTING.md) · [Source and build instructions](https://github.com/xingxingdo/glint/tree/mac-media/mac-wine)
 
 ## Before starting
 
-Use **Glint-Mac-1.0.5-components.zip** and verify it with `shasum -a 256 -c SHA256SUMS` in the directory containing the ZIP and the separate checksum file. Unzip with Archive Utility. A GitHub source archive contains source only.
+Use **Glint-Mac-1.0.6-components.zip** and verify it with `shasum -a 256 -c SHA256SUMS` in the directory containing the ZIP and the separate checksum file. Unzip with Archive Utility. A GitHub source archive contains source only.
 
-## Updating an installed 1.0.4
+## Updating 1.0.4 or 1.0.5
 
 Quit Glint after pending operations finish. Run these commands in Bash from the extracted component folder. This keeps the previous launcher, core and existing settings. The launchers share one profile. Open only one at a time.
 
@@ -17,18 +17,18 @@ Quit Glint after pending operations finish. Run these commands in Bash from the 
   set -eu
   shasum -a 256 -c SHA256SUMS
   target="$HOME/Library/Application Support/Glint Mac"
-  test -f "$target/original/Glint-media.exe"
-  cp -n runtime/start-media-1.0.5.sh "$target/"
-  cp -n runtime/original/Glint-media-1.0.5.exe "$target/original/"
-  cmp runtime/original/Glint-media-1.0.5.exe "$target/original/Glint-media-1.0.5.exe"
-  cmp runtime/start-media-1.0.5.sh "$target/start-media-1.0.5.sh"
+  test -f "$target/original/Glint-media.exe" || test -f "$target/original/Glint-media-1.0.5.exe"
+  cp -n runtime/start-media-1.0.6.sh "$target/"
+  cp -n runtime/original/Glint-media-1.0.6.exe "$target/original/"
+  cmp runtime/original/Glint-media-1.0.6.exe "$target/original/Glint-media-1.0.6.exe"
+  cmp runtime/start-media-1.0.6.sh "$target/start-media-1.0.6.sh"
   cd "$target"
   source ./env.sh
-  wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.5.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
+  wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.6.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
 )
 ```
 
-Open the 1.0.5 app. No additional setup is needed when the versioned runtime files are already installed and the left Option key is configured.
+Open the 1.0.6 app. No additional setup is needed when the versioned runtime files are already installed and the left Option key is configured.
 
 ## Fresh installation requirements
 
@@ -64,7 +64,7 @@ Run the following in Bash from the same extracted directory. It creates a **new*
   test -x "$src/dependencies/Wine Stable.app/Contents/Resources/wine/bin/wine"
   test -f "$src/dependencies/d3d11.dll"
   test -f "$src/dependencies/DWriteCore.dll"
-  test -f "$src/runtime/original/Glint-media-1.0.5.exe"
+  test -f "$src/runtime/original/Glint-media-1.0.6.exe"
   test -f "$src/mac-profile.py"
   mkdir -m 700 "$target"
   ditto "$src/runtime" "$target"
@@ -83,7 +83,7 @@ Run the following in Bash from the same extracted directory. It creates a **new*
     link="glint-prefix/drive_c/windows/Fonts/${font##*/}"
     if [ -f "$font" ] && [ ! -e "$link" ] && [ ! -L "$link" ]; then ln -s "$font" "$link"; fi
   done
-  wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.5.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
+  wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.6.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
   mkdir -p original/data
   python3 "$src/mac-profile.py"
 )

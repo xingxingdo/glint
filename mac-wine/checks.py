@@ -1,6 +1,6 @@
 from pathlib import Path
 s=Path("main.swift").read_text().split("let app=NSApplication.shared")[0]
-s=s.replace('let work=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Glint Mac")','let work=URL(fileURLWithPath:fm.currentDirectoryPath).appendingPathComponent(UUID().uuidString)')
+s=s.replace('let work=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Glint Mac")','let work=URL(fileURLWithPath:fm.currentDirectoryPath).resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)')
 s=s.replace('NSPasteboard.general','privateClipboard')
 s=s.replace('let fm = FileManager.default','let privateClipboard=NSPasteboard.withUniqueName()\nlet fm = FileManager.default')
 s+=r'''
@@ -60,6 +60,21 @@ func tests()throws{
  reject{_=try shortcut("cmd++m",mac:true)}
  reject{_=try shortcut("cmd+m+",mac:true)}
  precondition(!needsMovePrompt("cmd+m") && needsMovePrompt("ctrl+m"))
+ // Independent hardware-code fixtures catch transposed entries.
+ let physical = Array("asdfhgzxcv bqweryt123465=97-80]ou[ip lj'k;\\,/nm. ")
+ var codes=Set<UInt32>()
+ for (index,c) in physical.enumerated() where c.isLetter || c.isNumber {
+  let (code,mods,_)=try shortcut("cmd+"+String(c),mac:true)
+  let (_,_,wire)=try shortcut("ctrl+"+String(c),mac:false)
+  precondition(code==UInt32(index) && mods==UInt32(cmdKey) && wire=="100"+String(c).uppercased())
+  precondition(codes.insert(code).inserted)
+ }
+ precondition(codes.count==36)
+ for (index,key) in [122,120,99,118,96,97,98,100,101,109,103,111].enumerated() {
+  let (code,_,wire)=try shortcut("f"+String(index+1),mac:true)
+  precondition(Int(code)==key && wire=="000"+String(UnicodeScalar(112+index)!))
+ }
+ print("PASS all 36 alphanumeric keys and F1-F12 on both sides of the bridge")
  let targets=files.map{b.appendingPathComponent($0.lastPathComponent)}
  reject{try immediateMove.arm([a],[work,b])}
  try immediateMove.arm(files,[a,b])
@@ -91,6 +106,9 @@ func tests()throws{
  precondition(mac.path==fm.homeDirectoryForCurrentUser.appendingPathComponent("Movies/Demo.mov").path)
  try fm.copyItem(at:URL(fileURLWithPath:"Glint-Keys.json"),to:config)
  let map=try mappings()
+ precondition(map["cmd+t"]=="ctrl+t" && map["cmd+alt+t"]=="alt+t")
+ precondition(map["cmd+shift+z"]=="ctrl+y")
+ print("PASS",map.count,"shortcut mappings")
  precondition(map["cmd+m"]=="move-other" && map["ctrl+m"]=="move-other")
  try Data(#"{"cmd+shift+m":"move-other","shift+cmd+m":"ctrl+a"}"#.utf8).write(to:config)
  reject{_=try mappings()}

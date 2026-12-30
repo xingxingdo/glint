@@ -52,6 +52,15 @@ func run() throws {
         }
         return try JSONSerialization.jsonObject(with:answer ?? Data()) as! Object
     }
+    let mixed=a.appendingPathComponent("Report.TXT"), lower=a.appendingPathComponent("report.txt")
+    try data.write(to:mixed)
+    _=try perform("rename",[[mixed,lower]])
+    try check(try fm.contentsOfDirectory(atPath:a.path).contains("report.txt"))
+    _=try perform("rename",[[lower,mixed]])
+    try check(try fm.contentsOfDirectory(atPath:a.path).contains("Report.TXT"))
+    try reject { _=try perform("rename",[[f,mixed]]) }
+    try check(try Data(contentsOf:mixed)==data && Data(contentsOf:f)==data)
+    print("PASS rename case and undo, no replacement of existing files")
     let sequence = pb.changeCount
     try check(try dragReply(paths)["value"] is NSNull)
     try check(try dragReply([])["error"] is String)

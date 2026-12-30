@@ -63,6 +63,34 @@ func pair()throws-> [URL] {
  guard p[0].path != p[1].path else {throw Issue("Chọn hai thư mục khác nhau.")}
  return p
 }
+// Avoid starting another Wine process for each Ctrl shortcut. A missing
+// permission or window title keeps the original, focus-checked Wine path.
+weak var keyboardOwner:Process?
+func deliverShortcut(_ spec:String)throws->Bool {
+ guard spec.hasPrefix("ctrl+"), !spec.hasSuffix("+delete"),
+       let owner=keyboardOwner,owner.isRunning,CGPreflightPostEventAccess() else {return false}
+ let pid=owner.processIdentifier
+ guard let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],0) as? [[String:Any]],
+       let top=windows.first(where:{$0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int == 0}),
+       top[kCGWindowName as String] as? String == "Glint" else {return false}
+ let (code,mods,_)=try shortcut(spec,mac:false)
+ var flags:CGEventFlags=[.maskControl]
+ if mods & UInt32(shiftKey) != 0 {flags.insert(.maskShift)}
+ if mods & UInt32(optionKey) != 0 {flags.insert(.maskAlternate)}
+ if functionKeys.contains(Int(code)) {flags.insert(.maskSecondaryFn)}
+ guard let down=CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(code),keyDown:true),
+       let up=CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(code),keyDown:false) else {return false}
+ down.flags=flags
+ up.flags=flags
+ guard owner.isRunning,NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else {
+  throw Issue("Glint đã mất tiêu điểm. Hãy chọn lại tệp rồi thử lại.")
+ }
+ // Never resend via the helper after posting, even if a response times out.
+ down.postToPid(pid)
+ usleep(16000)
+ up.postToPid(pid)
+ return true
+}
 func run(_ action:String)throws->[URL] {
  let proc=Process(), pipe=Pipe()
  proc.currentDirectoryURL=work
@@ -76,13 +104,16 @@ func run(_ action:String)throws->[URL] {
   try ticket.write(to:read,atomically:true,encoding:.utf8)
  }
  defer {if action=="move-other",let read {try? fm.removeItem(at:read)}}
- env["GLINT_SHORTCUT"]=try shortcut(action=="move-other" ? "ctrl+shift+f10" : action,mac:false).2
- proc.environment=env
- proc.standardOutput=pipe
- try proc.run()
- _=pipe.fileHandleForReading.readDataToEndOfFile()
- proc.waitUntilExit()
- guard proc.terminationStatus==0 else { throw Issue("Glint đã mất tiêu điểm hoặc phím vẫn đang được giữ. Hãy chọn lại tệp rồi thử lại.") }
+ let spec=action=="move-other" ? "ctrl+shift+f10" : action
+ if try !deliverShortcut(spec) {
+  env["GLINT_SHORTCUT"]=try shortcut(spec,mac:false).2
+  proc.environment=env
+  proc.standardOutput=pipe
+  try proc.run()
+  _=pipe.fileHandleForReading.readDataToEndOfFile()
+  proc.waitUntilExit()
+  guard proc.terminationStatus==0 else { throw Issue("Glint đã mất tiêu điểm hoặc phím vẫn đang được giữ. Hãy chọn lại tệp rồi thử lại.") }
+ }
  if action != "move-other" {return []}
  struct Selection: Decodable {let id:String; let paths:[String]}
  if let url=read?.deletingLastPathComponent().appendingPathComponent("selection.json") {
@@ -164,17 +195,26 @@ func move(_ files:[URL],_ folders:[URL],confirm:Bool=true)throws {
   }
  }
 }
-let letters=Array("asdfhgzxcv bqwerty123465=97-80]ou[ip lj'k;\\,/nm. ")
-let functionKeys=[122,120,99,118,96,97,98,100,101,109,103,111]
+// Physical ANSI codes are not in typing order (in particular, Y precedes T).
+let macKeys:[String:Int]=[
+ "a":kVK_ANSI_A,"b":kVK_ANSI_B,"c":kVK_ANSI_C,"d":kVK_ANSI_D,"e":kVK_ANSI_E,"f":kVK_ANSI_F,
+ "g":kVK_ANSI_G,"h":kVK_ANSI_H,"i":kVK_ANSI_I,"j":kVK_ANSI_J,"k":kVK_ANSI_K,"l":kVK_ANSI_L,
+ "m":kVK_ANSI_M,"n":kVK_ANSI_N,"o":kVK_ANSI_O,"p":kVK_ANSI_P,"q":kVK_ANSI_Q,"r":kVK_ANSI_R,
+ "s":kVK_ANSI_S,"t":kVK_ANSI_T,"u":kVK_ANSI_U,"v":kVK_ANSI_V,"w":kVK_ANSI_W,"x":kVK_ANSI_X,
+ "y":kVK_ANSI_Y,"z":kVK_ANSI_Z,
+ "0":kVK_ANSI_0,"1":kVK_ANSI_1,"2":kVK_ANSI_2,"3":kVK_ANSI_3,"4":kVK_ANSI_4,"5":kVK_ANSI_5,
+ "6":kVK_ANSI_6,"7":kVK_ANSI_7,"8":kVK_ANSI_8,"9":kVK_ANSI_9,
+]
+let functionKeys=[kVK_F1,kVK_F2,kVK_F3,kVK_F4,kVK_F5,kVK_F6,kVK_F7,kVK_F8,kVK_F9,kVK_F10,kVK_F11,kVK_F12]
 func shortcut(_ spec:String,mac:Bool)throws->(UInt32,UInt32,String){
  var parts=spec.lowercased().split(separator:"+",omittingEmptySubsequences:false).map(String.init)
  guard let last=parts.popLast(),Set(parts).count==parts.count,parts.allSatisfy({["ctrl","cmd","alt","shift"].contains($0)}),mac || !parts.contains("cmd") else {throw Issue("Phím tắt không hợp lệ — "+spec)}
  var modifiers=0
  for (name,flag) in [("cmd",cmdKey),("ctrl",controlKey),("shift",shiftKey),("alt",optionKey)] where parts.contains(name){modifiers |= flag}
  let k:Int,vk:Int
- if last=="delete", !mac || parts.contains("cmd") {k=51;vk=46}
+ if last=="delete", !mac || parts.contains("cmd") {k=kVK_Delete;vk=46}
  else if last.first=="f",let n=Int(last.dropFirst()),(1...12).contains(n){k=functionKeys[n-1];vk=111+n}
- else if last.count==1,let c=last.first,c.isASCII,(c.isLetter || c.isNumber),let n=letters.firstIndex(of:c),let v=last.uppercased().utf8.first,!mac || parts.contains("cmd") || parts.contains("ctrl") || parts.contains("alt"){k=n;vk=Int(v)}
+ else if let n=macKeys[last],let v=last.uppercased().utf8.first,!mac || parts.contains("cmd") || parts.contains("ctrl") || parts.contains("alt"){k=n;vk=Int(v)}
  else {throw Issue("Phím tắt không hợp lệ — "+spec)}
  return (UInt32(k),UInt32(modifiers),["ctrl","shift","alt"].map{parts.contains($0) ? "1":"0"}.joined()+String(UnicodeScalar(vk)!))
 }
@@ -199,7 +239,7 @@ func navigate(_ folder:URL)throws{
  let p=Process()
  p.currentDirectoryURL=work
  p.executableURL=URL(fileURLWithPath:"/bin/bash")
- p.arguments=["start-media-1.0.5.sh","open","Z:"+folder.path.replacingOccurrences(of:"/",with:"\\")]
+ p.arguments=["start-media-1.0.6.sh","open","Z:"+folder.path.replacingOccurrences(of:"/",with:"\\")]
  try p.run()
 }
 func windowRequest(_ action:String)throws{
@@ -324,6 +364,9 @@ class Controller:NSObject, NSApplicationDelegate {
  var wine:Process?
  var status:NSStatusItem!
  var hotkeys=[EventHotKeyRef]()
+ var activation: NSObjectProtocol?
+ var registered=Set<String>()
+ var retryAfter:TimeInterval=0
  var commands=[(String,Bool)]()
  var map=[String:String]()
  var busy=false
@@ -332,23 +375,38 @@ class Controller:NSObject, NSApplicationDelegate {
   let a=NSAlert();a.messageText="Glint";a.informativeText=error.localizedDescription
   app.activate(ignoringOtherApps:true);a.runModal()
  }
- func clear(){for id in hotkeys {UnregisterEventHotKey(id)};hotkeys=[];commands=[]}
+ func clear(){for id in hotkeys {UnregisterEventHotKey(id)};hotkeys=[];commands=[];registered.removeAll();retryAfter=0}
  func active()->Bool {
   guard let front=NSWorkspace.shared.frontmostApplication,let wine,wine.isRunning else {return false}
   return front.processIdentifier==wine.processIdentifier
  }
  func sync(){
   if busy {return}
-  guard active() else {if !hotkeys.isEmpty {clear();status.button?.title="Glint ⌘"};return}
-  if !hotkeys.isEmpty{return}
-  for (key,action) in map.sorted(by:{$0.key<$1.key}) {
+  guard active() else {
+   if !registered.isEmpty || retryAfter != 0 {clear()}
+   status.button?.title="Glint ⌘"
+   status.button?.toolTip=nil
+   return
+  }
+  // The previously active app may take a moment to release a shortcut.
+  // Retry only missing keys without reassigning IDs of working shortcuts.
+  let now=ProcessInfo.processInfo.systemUptime
+  guard registered.count<map.count, now>=retryAfter else{return}
+  retryAfter=now+0.5
+  var unavailable=[String]()
+  for (key,action) in map.sorted(by:{$0.key<$1.key}) where !registered.contains(key) {
    if let (code,mods,_)=try? shortcut(key,mac:true){
     var ref:EventHotKeyRef?
     let id=EventHotKeyID(signature:0x474c4e54,id:UInt32(commands.count))
-    if RegisterEventHotKey(code,mods,id,GetApplicationEventTarget(),0,&ref)==noErr,let ref {hotkeys.append(ref);commands.append((action,needsMovePrompt(key)))}
+    if RegisterEventHotKey(code,mods,id,GetApplicationEventTarget(),0,&ref)==noErr,let ref {
+     registered.insert(key)
+     hotkeys.append(ref)
+     commands.append((action,needsMovePrompt(key)))
+    } else {unavailable.append(key)}
    }
   }
-  status.button?.title="Glint ⌘ · \(hotkeys.count)"
+  status.button?.title="Glint ⌘ · \(hotkeys.count)" + (unavailable.isEmpty ? "" : " ⚠")
+  status.button?.toolTip=unavailable.isEmpty ? nil : "Không đăng ký được phím " + unavailable.joined(separator:", ")
  }
  @objc func choose(){do{try execute("folder-picker")}catch{alert(error)}}
  @objc func reveal(){do{try execute("show-folder")}catch{alert(error)}}
@@ -384,7 +442,7 @@ class Controller:NSObject, NSApplicationDelegate {
   let p=Process()
   p.executableURL=URL(fileURLWithPath:"/bin/bash")
   p.currentDirectoryURL=work
-  p.arguments=["start-media-1.0.5.sh","restore"]
+  p.arguments=["start-media-1.0.6.sh","restore"]
   p.terminationHandler={proc in DispatchQueue.main.async{
    if let media=controller.media {
     if proc.terminationStatus==0 {saveFrame(media.root)}
@@ -399,14 +457,20 @@ class Controller:NSObject, NSApplicationDelegate {
    media = service
    livePanes = service.root.appendingPathComponent("panes.json")
    service.attach(p)
+   p.environment?["GLINT_MAC_VERSION"]=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
    let close=map.keys.sorted().first {map[$0]=="ctrl+w"}
    let symbols=["cmd":"⌘","ctrl":"⌃","shift":"⇧","alt":"⌥"]
    p.environment?["GLINT_MAC_CLOSE_TAB"]=close?.lowercased().split(separator:"+").map {
     symbols[String($0)] ?? String($0).uppercased()
    }.joined()
    try p.run()
+   keyboardOwner=p
    service.preview.returnPID = p.processIdentifier
   } catch {media?.stop();alert(error);quit()}
+  // Rebind immediately on focus changes, retaining the timer for Wine window transitions.
+  activation=NSWorkspace.shared.notificationCenter.addObserver(
+   forName:NSWorkspace.didActivateApplicationNotification,object:nil,queue:.main
+  ){[weak self] _ in self?.sync()}
   timer=Timer.scheduledTimer(withTimeInterval:0.12,repeats:true){[weak self]_ in self?.sync()}
  }
 }

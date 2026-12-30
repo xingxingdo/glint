@@ -126,7 +126,14 @@ final class MacOperations {
                     to = try duplicate(to,targets)
                 }
                 let target = canonical(to)
-                guard targets.insert(target.lowercased()).inserted, !exists(to), target != from,
+                // On case-insensitive APFS, File.txt and file.txt can be the same
+                // directory entry. Keep the exclusive rename even for that case.
+                let caseChange = op == "rename" && target != from &&
+                    target.lowercased() == from.lowercased() &&
+                    (try? Identity(to)) == source &&
+                    (try? parent.resourceValues(forKeys:[.volumeSupportsCaseSensitiveNamesKey])
+                        .volumeSupportsCaseSensitiveNames) == false
+                guard targets.insert(target.lowercased()).inserted, caseChange || !exists(to), target != from,
                       !target.hasPrefix(from+"/") else {throw Issue("Destination already exists or is inside the source: "+to.lastPathComponent)}
                 guard op == "copy" || source.device == dest.device else {throw Issue("Across volumes, copy first and verify the copy.")}
                 if op == "rename", parent.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path {throw invalid}

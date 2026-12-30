@@ -1,4 +1,4 @@
-# Glint Mac 1.0.5 on Apple Silicon via Wine
+# Glint Mac 1.0.6 on Apple Silicon via Wine
 
 [First setup](SETUP.md) · [Tiếng Việt](HUONG-DAN.md) · [Validation](TESTING.md)
 
@@ -8,21 +8,27 @@ Local development setup for a modified Glint 1.0.0. The upstream GPUI window run
 
 Use sibling work/ and outputs/ directories. Copy the files here into work/. Check out this fork on the mac-media branch as work/glint/. Use Apple command line tools, Homebrew llvm and lld, Python 3 and Rosetta. The runtime is local to the current Mac account. The app can be copied to Applications on that same machine.
 
-- Extract the [upstream portable ZIP](https://github.com/shadijhade/glint/releases/tag/v1.0.0) into work/original/ including .portable. Keep Glint.exe for rollback. Compile this branch with `cargo build --release --locked -p glint` on Windows x64 MSVC and install target/ui/release/Glint.exe beside it as original/Glint-media-1.0.5.exe. The mac-media workflow builds the test executable without publishing a release.
+- Extract the [upstream portable ZIP](https://github.com/shadijhade/glint/releases/tag/v1.0.0) into work/original/ including .portable. Keep Glint.exe for rollback. Compile this branch with `cargo build --release --locked -p glint` on Windows x64 MSVC and install target/ui/release/Glint.exe beside it as original/Glint-media-1.0.6.exe. The mac-media workflow builds the test executable without publishing a release.
 - Extract [Wine Stable 11.0_1](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1) into work/. Initialize an isolated prefix from work/ with `source env.sh && wineboot -u`. Use only the dedicated Wine copy and prefix for this experiment.
 - Use the x86_64-windows/d3d11.dll from [DXVK macOS 1.10.3 builtin](https://github.com/Gcenx/DXVK-macOS/releases/tag/v1.10.3-20230507-repack) in the dedicated Wine Stable.app/Contents/Resources/wine/lib/wine/x86_64-windows directory. Keep a backup of the original. Leave Wine's dxgi.dll in place.
 - Use the win-x64 DWriteCore.dll from [Microsoft.WindowsAppSDK.DWrite 1.8.25122902](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/1.8.25122902) in original/ under its own license. The tested prefix also links the Mac's local Arial, Tahoma and Courier New TTF files into drive_c/windows/Fonts. The build generates AppIcon.icns from glint/crates/glint/msix/icon.png if missing.
-- With the test session closed run `bash rebuild.sh` from work/. The launcher reads its runtime from `~/Library/Application Support/Glint Mac`. In that new directory, install the dedicated Wine Stable.app, glint-prefix, original/ (including the generated DLLs), env.sh, start-original.sh, start-media-1.0.5.sh, selection.exe, window-state.exe and Glint-Keys.json. Create original/data/ and run mac-profile.py from work/ for a fresh account. Do not copy an existing state or user profile into a public build. On launch the Mac home directory is under Z:/Users. The two executables share the portable profile. Exit one before starting the other.
+- With the test session closed run `bash rebuild.sh` from work/. The launcher reads its runtime from `~/Library/Application Support/Glint Mac`. In that new directory, install the dedicated Wine Stable.app, glint-prefix, original/ (including the generated DLLs), env.sh, start-original.sh, start-media-1.0.6.sh, selection.exe, window-state.exe and Glint-Keys.json. Create original/data/ and run mac-profile.py from work/ for a fresh account. Do not copy an existing state or user profile into a public build. On launch the Mac home directory is under Z:/Users. The two executables share the portable profile. Exit one before starting the other.
 
 ## Packaging an existing build
 
 Run `python3 mac-wine/package-release.py "/path/to/Glint Mac.app" "/path/to/runtime" "/path/to/empty-output"` from the checkout. The destination directory must exist. The script verifies the signature and packages only explicitly listed files, using the repository shortcut defaults. Inspect the ZIP contents before publishing. Keep Wine prefixes, personal settings, logs and caches out of releases.
 
+## Mac 1.0.6
+
+The launcher uses Carbon key constants. It re-registers shortcuts on activation and retries a temporarily unavailable binding. Hover over the menu bar warning to see which combinations could not be registered. The Mac package version appears in About. A Mac session skips the upstream Windows update feed. Use the matching launcher and versioned core together.
+
+On a case-insensitive Mac volume, changing only the case of a name is permitted for the same item. Renames retain the exclusive commit that prevents overwriting a different item.
+
 ## Shortcuts and limitations
 
 The Glint ⌘ menu edits and reloads Glint-Keys.json. Keys accept ctrl, cmd, alt, shift with letters, numbers or F1–F12, plus cmd+delete. Some shortcuts are reserved by macOS. The bindings are active only in the Glint process. Cmd+Shift+G opens the Mac folder picker. Cmd+O opens one item, Cmd+Shift+R reveals items in Finder, Cmd+Shift+C copies paths and Cmd+Q closes the window. The original interface may show upstream shortcuts.
 
-### Dragging local files in 1.0.5
+### Dragging local files
 
 The GPUI selection is sent through the private launcher channel. AppKit offers one file URL for every selected item using a copy-only drag session. This preserves the original files and leaves the general pasteboard alone. A nonactivating view forwards accepted drops over the workspace to Glint's existing drop handlers. Other destinations decide which URLs they accept. Press Escape to cancel. Dragging into Glint from another app follows its existing path.
 
@@ -59,11 +65,11 @@ The compatibility DLL handles WM_NCHITTEST for normal resizable windows. Wine pu
 
 ### Glint Mac 1.0.3
 
-For the optional wider grip, run the following once from the private Glint Mac runtime after setting up Wine. It affects only the left Option key in Glint-media-1.0.5.exe. Keep right Option available for typing. Check for an existing customization first.
+For the optional wider grip, run the following once from the private Glint Mac runtime after setting up Wine. It affects only the left Option key in Glint-media-1.0.6.exe. Keep right Option available for typing. Check for an existing customization first.
 
 ```bash
 source ./env.sh
-wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.5.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
+wine reg add 'HKCU\Software\Wine\AppDefaults\Glint-media-1.0.6.exe\Mac Driver' /v LeftOptionIsAlt /t REG_SZ /d Y
 ```
 
 The bottom-right grip covers 34 Win32 pixels at 96 DPI, including the hidden frame. Other corners extend along each edge to leave the adjacent control clickable. Holding left Option expands the edge to 36 and each corner to 52. The close handler records the normal frame in the launcher's temporary directory. On clean exit the launcher corrects the saved coordinates only if the entire rectangle matches the measured work area offset. An unrelated move, maximized state or malformed snapshot is ignored.

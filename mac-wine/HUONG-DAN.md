@@ -1,6 +1,14 @@
-# Glint Mac 1.0.5 cho Apple Silicon
+# Glint Mac 1.0.6 cho Apple Silicon
 
-[Xem hướng dẫn thiết lập](SETUP.md) trước khi mở **Glint Mac.app**. Bản tải xuống cần Wine, Rosetta, DXVK và DWriteCore. Bản này được ký cục bộ, chưa có công chứng của Apple. Nếu đã cài 1.0.4, dùng mục cập nhật trong hướng dẫn để giữ hồ sơ cũ. Chỉ mở một phiên bản mỗi lần.
+[Xem hướng dẫn thiết lập](SETUP.md) trước khi mở **Glint Mac.app**. Bản tải xuống cần Wine, Rosetta, DXVK và DWriteCore. Bản này được ký cục bộ, chưa có công chứng của Apple. Nếu đã cài 1.0.4 hoặc 1.0.5, dùng mục cập nhật trong hướng dẫn để giữ hồ sơ cũ. Chỉ mở một phiên bản mỗi lần.
+
+## Phím tắt và cập nhật
+
+Glint chỉ đăng ký phím tắt khi cửa sổ đang hoạt động. Nếu menu Glint ⌘ có dấu ⚠, rê chuột lên biểu tượng để xem phím nào đang bị chiếm. Có thể đổi phím trong mục **Sửa phím tắt** rồi chọn **Tải lại phím tắt**. Cấu hình cũ vẫn được giữ khi cập nhật.
+
+Khi macOS cho phép gửi phím và xác định được cửa sổ Glint, ứng dụng chuyển trực tiếp các lệnh dùng Control như mở tab và di chuyển giữa hai khung. Trong các trường hợp khác, ứng dụng dùng trình hỗ trợ Wine. Nếu bạn chuyển sang ứng dụng khác giữa chừng, Glint có thể hủy lệnh. Hãy kiểm tra cả hai khung trước khi thử lại.
+
+Trong phần About, kiểm tra phiên bản Mac. Cài bản cập nhật từ gói Glint Mac tương ứng. Gói Glint Windows không chứa các thành phần hỗ trợ Mac.
 
 ## Kéo tệp ra ngoài
 
@@ -39,6 +47,8 @@ Quick access trỏ vào thư mục cá nhân, Desktop, Documents, Downloads, Pic
 | ⌘⇧G | Chọn thư mục bằng hộp thoại macOS |
 | ⌘⇧H | Mở thư mục cá nhân |
 | ⌘⇧D | Bật hoặc tắt hai khung |
+| ⌘T và ⌘W | Mở tab mới và đóng tab đang dùng |
+| F7 hoặc Fn + F7 | Gom những mục đã chọn vào thư mục mới. Cần chọn mục trong danh sách trước |
 | F6 hoặc Tab trong danh sách | Chuyển khung |
 | ⌘⌥C | Sao chép sang khung đối diện, giữ nguyên bản gốc |
 | ⌘M | Chuyển ngay tệp đã chọn sang khung đối diện |
@@ -48,7 +58,7 @@ Quick access trỏ vào thư mục cá nhân, Desktop, Documents, Downloads, Pic
 | ⌘X rồi ⌘V | Cắt rồi dán trong Glint trên cùng ổ |
 | ⌘⌫ | Đưa vào Thùng rác macOS |
 | ⌘Z và ⌘⇧Z | Hoàn tác và làm lại thao tác được Glint ghi nhận |
-| ⌘⇧N | Tạo thư mục |
+| ⌘⇧N | Tạo thư mục trống |
 | ⌘⌥R | Đổi tên |
 | ⌘⌥P | Bật hoặc tắt khung xem trước |
 | ⌘⌥T | Sửa tag chữ trong Glint |
