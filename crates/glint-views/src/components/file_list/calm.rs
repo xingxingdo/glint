@@ -118,7 +118,11 @@ impl Bare {
         let invites = (self == Self::Plain).then(|| {
             div()
                 .text_size(theme::size::XS)
-                .child(t!("Drop files here, or paste them with Ctrl+V."))
+                .child(if glint_core::mac_media::enabled() {
+                    SharedString::from("Drag files from the other pane or use Paste.")
+                } else {
+                    t!("Drop files here, or paste them with Ctrl+V.")
+                })
         });
         let picture = crate::art::folder(px(72.), theme::folder_tone(cx), None, cx);
         centered

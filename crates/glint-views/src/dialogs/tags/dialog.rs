@@ -406,9 +406,11 @@ impl Render for TagsDialog {
                 div()
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(t!(
-                        "Kept in the files themselves: they go where the files go, on NTFS and ReFS drives."
-                    )),
+                    .child(if glint_core::mac_media::enabled() {
+                        SharedString::from("Glint text tags are stored in Mac extended attributes, separately from Finder colors.")
+                    } else {
+                        t!("Kept in the files themselves: they go where the files go, on NTFS and ReFS drives.")
+                    }),
             )
             .child(Input::new(&self.input).aria_label(t!("Tags, with commas between them")))
             .when_some(
