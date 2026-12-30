@@ -143,7 +143,10 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     crate::components::disk_usage::init(cx);
     // Early, before the saved state is first written: the updater tells a first start after an update by it. (A
     // secondary window's stays idle; see `Updater::start`.)
-    start_updater(cx, started_in_tray);
+    // The upstream portable ZIP would replace the Mac bridge with the Windows build.
+    if !glint_core::mac_media::enabled() {
+        start_updater(cx, started_in_tray);
+    }
     if main {
         market::watch(notify, cx);
         glint_views::plugins::making::follow(main_window, cx);

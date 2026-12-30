@@ -54,7 +54,11 @@ impl About {
             backend,
             folder: data_folder::Row::of_this_copy(cx),
             transfer,
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: if glint_core::mac_media::enabled() {
+                std::env::var("GLINT_MAC_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned()).into()
+            } else {
+                env!("CARGO_PKG_VERSION").into()
+            },
             store,
             updater: None,
             watching: Keep::default(),
@@ -203,6 +207,9 @@ impl About {
     /// The updates row: what the update model knows, with its buttons.
     fn update_row(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let hint_only = |hint: SharedString| widgets::setting_row(t!("Updates"), Some(hint), Vec::new(), t);
+        if glint_core::mac_media::enabled() {
+            return hint_only("Glint Mac · Install updates from the Mac package.".into());
+        }
         let Some(model) = self.updater.clone() else {
             // No model yet (a window made without the app's start-up): drawn, and waiting.
             if self.store {
@@ -275,7 +282,7 @@ impl About {
     fn auto_row(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Before the model exists (a window made without the app's start-up) the setting shows as it is.
         let policy = self.updater.as_ref().map(|model| model.read(cx).policy());
-        if self.store || policy.is_some_and(|policy| !policy.installs()) {
+        if glint_core::mac_media::enabled() || self.store || policy.is_some_and(|policy| !policy.installs()) {
             return None;
         }
         let waits = self
