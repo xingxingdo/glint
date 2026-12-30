@@ -318,6 +318,12 @@ impl From<DragOutcome> for DragEnd {
     }
 }
 
+// Only the workspace registers a drop target. Capture its channel at drag start,
+// so a later window cannot receive a drop from a previous session.
+thread_local! {
+    static MAC_TARGET: RefCell<Option<(Hwnd, async_channel::Sender<DropEvent>)>> = const { RefCell::new(None) };
+}
+
 /// Takes over drops on `window`, whose handle is `hwnd` (what `core_bridge::hwnd_of` gives for it): revokes GPUI's
 /// target and registers Glint's, which hands what it is told to `hear`. Call on the UI thread, once per window, after its
 /// first frame. OLE must be initialized there (GPUI does it).
@@ -336,7 +342,10 @@ pub fn register(
     let (sender, events) = async_channel::unbounded();
     let answers = DropAnswers::default();
     let heard = listen(events, answers.clone(), hear, window, cx);
-    let registration = Registration::register(hwnd, Handler::new(hwnd, sender, answers, heard))?;
+    let registration = Registration::register(hwnd, Handler::new(hwnd, sender.clone(), answers, heard))?;
+    if glint_core::mac_media::enabled() {
+        MAC_TARGET.with(|target| target.replace(Some((hwnd, sender))));
+    }
     Ok(DropTarget {
         _registration: registration,
     })
@@ -577,8 +586,37 @@ pub fn start_drag_out(
         .try_global::<core_bridge::Core>()
         .and_then(|core| core.app.window(label));
     let allowed = offer.allowed();
+    let main = label == core_bridge::MAIN;
     async move {
         let window = window.ok_or(DragError::NoWindow)?;
+        if glint_core::mac_media::enabled() {
+            let target = MAC_TARGET.with(|slot| slot.borrow().clone()).filter(|_| main);
+            let internal = target.is_some();
+            let (paths, position) = async_runtime::spawn_blocking(move || {
+                let position = glint_core::mac_ops::drag_out(&paths, internal);
+                (paths, position)
+            })
+            .await?;
+            if let (Some((hwnd, sender)), Some((left, top))) = (target, position?) {
+                if !sender.is_closed() {
+                    let scale = interface_size::scale_at(hwnd.dpi());
+                    let (x, y) = (to_logical(left, scale), to_logical(top, scale));
+                    // Never infer a move from Wine's single Z: mapping across Mac volumes.
+                    let drag = Drag {
+                        at: Point { x: 0, y: 0 },
+                        keys: Keys { control: true, ..Keys::default() },
+                        right_button: false,
+                        allowed: Effects::COPY,
+                        preferred: Effects::COPY,
+                    };
+                    let _ = sender.try_send(DropEvent::Enter { paths: paths.clone(), x, y });
+                    let _ = sender.try_send(DropEvent::Over { x, y });
+                    let _ = sender.try_send(DropEvent::Drop { paths, x, y, drag });
+                }
+            }
+            // Native destinations receive file URLs with copy permission only.
+            return Ok(DragEnd::Dropped(DropEffect::Copy));
+        }
         let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, allowed));
         Ok(dragging.await??.into())
     }

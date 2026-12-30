@@ -36,6 +36,16 @@ pub(crate) fn request(data: Value) -> Result<Value, String> {
     }
 }
 
+/// Ask the launcher to own the AppKit drag. Only a drop accepted by Glint's
+/// own view carries a position (relative to the top left, in Mac points).
+///
+/// # Errors
+/// Returns the launcher's error if the session cannot start.
+pub fn drag_out(paths: &[PathBuf], main: bool) -> Result<Option<(i32, i32)>, Error> {
+    let result = request(json!({"op":"drag", "paths":paths, "main":main})).map_err(failure)?;
+    serde_json::from_value(result).map_err(|e| failure(e.to_string()))
+}
+
 /// Return the active Glint selection only in response to a launcher request, without using the clipboard.
 pub fn selection(paths: Vec<PathBuf>) {
     let Ok(dir) = root() else { return };
