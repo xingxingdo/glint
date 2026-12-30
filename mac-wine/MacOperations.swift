@@ -7,6 +7,7 @@ final class MacOperations {
     private let writer = DispatchQueue(label:"glint.mac.files", qos:.userInitiated)
     private let clipboard: NSPasteboard
     var verifyMove: (([URL],[URL])throws->Void)?
+    let drag = MacDrag()
     private var cut: Int?
     init(clipboard: NSPasteboard = .general) { self.clipboard = clipboard }
 
@@ -15,6 +16,27 @@ final class MacOperations {
             let data = try Data(contentsOf:file)
             guard data.count <= 32*1024*1024, let body = try JSONSerialization.jsonObject(with:data) as? Object,
                   let op = body["op"] as? String else {throw Issue("Invalid Mac request")}
+            if op == "drag" {
+                guard let paths = body["paths"] as? [String], !paths.isEmpty,
+                      let main = body["main"] as? Bool else {throw Issue("Invalid drag request")}
+                let urls = try paths.map { raw -> URL in
+                    let url = try path(raw)
+                    guard fm.fileExists(atPath:url.path) else {throw Issue("Không tìm thấy " + url.lastPathComponent)}
+                    return url
+                }
+                let created = try file.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
+                DispatchQueue.main.async {
+                    let age = created.map { Date().timeIntervalSince($0) } ?? .infinity
+                    let sincePress = CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:.leftMouseDown)
+                    guard age < 1, age <= sincePress + 0.01 else {
+                        complete(Data(#"{"value":null}"#.utf8)); return
+                    }
+                    self.drag.start(urls,main:main) { position in
+                        complete((try? JSONEncoder().encode(["value":position])) ?? Data())
+                    }
+                }
+                return
+            }
             let queue = op.hasPrefix("clip-") ? DispatchQueue.main : writer
             queue.async {
                 do {

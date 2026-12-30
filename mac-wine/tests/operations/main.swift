@@ -38,6 +38,27 @@ func run() throws {
     try data.write(to:f)
     try data.write(to:sub.appendingPathComponent("nested"))
     let paths=[f,sub].map(winePath)
+    // Drive the same async request handler used by Wine. Never start a
+    // real drag while the tests are running alongside an active desktop.
+    let request = work.appendingPathComponent("drag-request")
+    func dragReply(_ inputs:[String]) throws -> Object {
+        try JSONSerialization.data(withJSONObject:["op":"drag","paths":inputs,"main":true]).write(to:request)
+        try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:-5)],ofItemAtPath:request.path)
+        var answer:Data?
+        ops.process(request) {answer=$0}
+        let end=Date(timeIntervalSinceNow:2)
+        while answer == nil && Date()<end {
+            RunLoop.main.run(until:Date(timeIntervalSinceNow:0.01))
+        }
+        return try JSONSerialization.jsonObject(with:answer ?? Data()) as! Object
+    }
+    let sequence = pb.changeCount
+    try check(try dragReply(paths)["value"] is NSNull)
+    try check(try dragReply([])["error"] is String)
+    try check(try dragReply([paths[0],"Z:\\..\\blocked"])["error"] is String)
+    try check(try dragReply(paths+[winePath(g)])["error"] is String)
+    try check(pb.changeCount == sequence)
+    print("PASS stale, empty, invalid and missing drag inputs, clipboard unchanged")
     for cut in [true,false] {
         _=try ops.handle("clip-set",["paths":paths,"cut":cut])
         let row=try ops.handle("clip-get",[:]) as! Object

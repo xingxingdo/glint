@@ -7,10 +7,10 @@ cd "$tmp"
 trap 'rm -rf "$tmp"' EXIT
 bash "$src/tests/fixtures.sh"
 for part in thumb player panel; do
-  swiftc -D GLINT_BACKGROUND_CHECK -module-cache-path "$tmp/cache" "$src/tests/$part/main.swift" "$src/Media.swift" "$src/MacOperations.swift" \
+  swiftc -D GLINT_BACKGROUND_CHECK -module-cache-path "$tmp/cache" "$src/tests/$part/main.swift" "$src/Media.swift" "$src/MacOperations.swift" "$src/MacDrag.swift" \
      -import-objc-header "$src/Archive.h" -larchive -o "$tmp/$part"
   "./$part"
   test ! -e NEVER_WRITE.png
 done
-swiftc -module-cache-path "$tmp/cache" "$src/tests/operations/main.swift" "$src/MacOperations.swift" -o "$tmp/operations"
+swiftc -module-cache-path "$tmp/cache" "$src/tests/operations/main.swift" "$src/MacOperations.swift" "$src/MacDrag.swift" -o "$tmp/operations"
 ./operations

@@ -1,4 +1,22 @@
-# Glint Mac 1.0.4 validation
+# Glint Mac 1.0.5 validation
+
+Tested on an Apple M1 using the [mac-media build](https://github.com/xingxingdo/glint/actions/runs/52675521069) from `acfd777`. SHA-256 of the tested core is `2f014b19189ecaacbae563589a71210c11a262cbd81d3a782f622d75cc06e619`. The Swift test launcher pointed at an isolated Wine prefix and exposed its temporary session path to the test harness. The production launcher uses Application Support.
+
+| Test | Observed result |
+|---|---|
+| Glint list to a folder in Finder | 11 files and a folder with a nested file arrived. Paths and SHA-256 matched the originals |
+| Glint list to a separate AppKit receiver | 12 file URLs received, all copied bytes matched |
+| Escape while over the receiver | Receiver entered the target, no drop or copy. The following drag succeeded |
+| Left pane to right pane | 12 items copied, including the nested file, contents verified |
+| Glint grid to AppKit receiver | One PNG with Vietnamese filename arrived, byte comparison passed |
+| Repeated native bridge checks | Four fast 12-item drops, one cancellation and one internal drop in one session. Clipboard change count stayed constant |
+| Swift regression suite | 600 thumbnail requests without reported failures. Media, malformed drag inputs, clipboard, color tags, copy, move, rename, Trash and restore passed |
+
+To repeat the UI tests, use disposable local folders and leave a Finder window visible beside Glint. Include a directory with a nested file, Unicode names and spaces. Select the whole list, drag a selected row into Finder, and compare the tree and file hashes. Try Escape before release, then repeat to the other pane. Switch to Grid and drag a single thumbnail.
+
+Only local files were exercised. Remote storage, cloud placeholders, archive members, every third-party destination and inbound Finder drags were outside this test. The copy-only session leaves the originals in place. The receiving app controls import behavior. This is a locally signed build with no new public release.
+
+## Historical results for 1.0.4
 
 Tested on an Apple M1 with macOS 26.5, an isolated Wine prefix, a private pasteboard and disposable fixtures. The UI tests used a test launcher with fixture restrictions. The packaged launcher uses the production paths and the Mac pasteboard.
 

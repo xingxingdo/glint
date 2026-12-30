@@ -28,10 +28,10 @@ def package(app, runtime, destination):
     for name in ('Info.plist', 'MacOS/GlintMac', 'Resources/AppIcon.icns',
                  'Resources/LICENSE', '_CodeSignature/CodeResources'):
         files['Glint Mac.app/Contents/' + name] = app / 'Contents' / name
-    for name in ('env.sh', 'start-original.sh', 'start-media.sh', 'Glint-Keys.json'):
+    for name in ('env.sh', 'start-original.sh', 'start-media-1.0.5.sh', 'Glint-Keys.json'):
         # Ship repository defaults even when a user has customized their copy.
         files['runtime/' + name] = here / name
-    for name in ('selection.exe', 'window-state.exe', 'original/Glint-media.exe',
+    for name in ('selection.exe', 'window-state.exe', 'original/Glint-media-1.0.5.exe',
                  'original/cldapi.dll', 'original/icuuc.dll', 'original/directmanipulation.dll',
                  'original/dwrite.dll', 'original/fd.exe', 'original/rg.exe', 'original/.portable'):
         files['runtime/' + name] = runtime / name

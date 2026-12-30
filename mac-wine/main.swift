@@ -199,7 +199,7 @@ func navigate(_ folder:URL)throws{
  let p=Process()
  p.currentDirectoryURL=work
  p.executableURL=URL(fileURLWithPath:"/bin/bash")
- p.arguments=["start-media.sh","open","Z:"+folder.path.replacingOccurrences(of:"/",with:"\\")]
+ p.arguments=["start-media-1.0.5.sh","open","Z:"+folder.path.replacingOccurrences(of:"/",with:"\\")]
  try p.run()
 }
 func windowRequest(_ action:String)throws{
@@ -384,7 +384,7 @@ class Controller:NSObject, NSApplicationDelegate {
   let p=Process()
   p.executableURL=URL(fileURLWithPath:"/bin/bash")
   p.currentDirectoryURL=work
-  p.arguments=["start-media.sh","restore"]
+  p.arguments=["start-media-1.0.5.sh","restore"]
   p.terminationHandler={proc in DispatchQueue.main.async{
    if let media=controller.media {
     if proc.terminationStatus==0 {saveFrame(media.root)}

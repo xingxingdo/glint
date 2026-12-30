@@ -1,6 +1,12 @@
-# Glint Mac 1.0.4 cho Apple Silicon
+# Glint Mac 1.0.5 cho Apple Silicon
 
-[Xem hướng dẫn thiết lập](SETUP.md) trước khi mở **Glint Mac.app**. Bản tải xuống cần Wine, Rosetta, DXVK và DWriteCore. Bản này được ký cục bộ, chưa có công chứng của Apple. Nếu đã cài 1.0.4, bạn không cần tạo lại hồ sơ.
+[Xem hướng dẫn thiết lập](SETUP.md) trước khi mở **Glint Mac.app**. Bản tải xuống cần Wine, Rosetta, DXVK và DWriteCore. Bản này được ký cục bộ, chưa có công chứng của Apple. Nếu đã cài 1.0.4, dùng mục cập nhật trong hướng dẫn để giữ hồ sơ cũ. Chỉ mở một phiên bản mỗi lần.
+
+## Kéo tệp ra ngoài
+
+Chọn một hoặc nhiều tệp hay thư mục trên máy. Nhấn giữ ngay trên mục đã chọn, kéo sang Finder hoặc vùng nhận tệp của ứng dụng khác rồi thả. Glint gửi đường dẫn tệp cho ứng dụng đích. Khi thả vào Finder, bản gốc được giữ lại. Nhấn Esc trước khi thả để hủy. Ứng dụng đích có thể từ chối định dạng mà nó không hỗ trợ.
+
+Kéo giữa hai khung Glint để sao chép. Dùng **⌘M** khi muốn di chuyển sang khung bên kia. Thao tác kéo không thay đổi nội dung clipboard.
 
 ## Kéo để đổi kích thước
 

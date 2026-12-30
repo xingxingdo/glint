@@ -345,6 +345,7 @@ final class MediaService {
         RunLoop.main.add(t,forMode:.common)
     }
     func attach(_ p:Process) {
+        operations.drag.owner = p
         var env = ProcessInfo.processInfo.environment
         env["GLINT_MAC_MEDIA"] = "Z:"+root.path.replacingOccurrences(of:"/",with:"\\")
         env["GLINT_MAC_HOME"] = winePath(fm.homeDirectoryForCurrentUser)

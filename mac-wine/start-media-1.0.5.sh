@@ -12,6 +12,6 @@ if [[ "$1" == keys ]]; then
   exec wine "$PWD/selection.exe"
 fi
 if [[ "$1" == restore ]]; then
-  exec wine "$PWD/original/Glint-media.exe" >> "$WINEPREFIX/glint.log" 2>&1
+  exec wine "$PWD/original/Glint-media-1.0.5.exe" >> "$WINEPREFIX/glint.log" 2>&1
 fi
-exec wine "$PWD/original/Glint-media.exe" "$2" >> "$WINEPREFIX/glint.log" 2>&1
+exec wine "$PWD/original/Glint-media-1.0.5.exe" "$2" >> "$WINEPREFIX/glint.log" 2>&1
